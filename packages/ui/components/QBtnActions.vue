@@ -43,7 +43,7 @@ export type DropdownPosition =
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import type { StyleValue } from "vue"
 import { Icon } from "@iconify/vue"
 import { colorValue } from "../lib/colors"
@@ -51,7 +51,7 @@ import { icons } from "../lib/icons"
 import { radiusStyle, useRadius } from "../lib/useComponentProps"
 import type { RadiusProp } from "../lib/useComponentProps"
 import { cn } from "../lib/utils"
-import { clampLeft, maxHeightFor, pickSide } from "../lib/anchoredPosition"
+import { clampEdge, clampLeft, maxHeightFor, pickSide } from "../lib/anchoredPosition"
 import type { PlacementInput } from "../lib/anchoredPosition"
 import QBtn from "./QBtn.vue"
 
@@ -234,10 +234,24 @@ const placePanel = () => {
     offset: off,
   }
   // Bascule haut/bas : un menu ancré en bas de la fenêtre doit s'ouvrir au-dessus
-  const main =
+  let main: "bottom" | "top" | "left" | "right" =
     mainRaw === "bottom" || mainRaw === "top"
       ? pickSide(input, mainRaw, props.flip !== false)
       : mainRaw
+
+  // Bascule latérale (right ↔ left) : même principe, le panneau ne sort pas de l'écran
+  const pw = panelSize.value.width
+  if (
+    (main === "right" || main === "left") &&
+    props.flip !== false &&
+    pw > 0
+  ) {
+    const need = pw + off + 8
+    const roomRight = vw - rect.right
+    const roomLeft = rect.left
+    if (main === "right" && need > roomRight && roomLeft > roomRight) main = "left"
+    else if (main === "left" && need > roomLeft && roomRight > roomLeft) main = "right"
+  }
 
   const midX = (rect.left + rect.right) / 2
   const midY = (rect.top + rect.bottom) / 2
@@ -265,7 +279,6 @@ const placePanel = () => {
     }
 
     // Bornage horizontal : le panneau ne sort ni à gauche ni à droite
-    const pw = panelSize.value.width
     if (pw > 0) {
       const shift = tx === "0%" ? 0 : tx === "-100%" ? pw : pw / 2
       left = clampLeft(left - shift, pw, vw) + shift
@@ -288,7 +301,12 @@ const placePanel = () => {
       left = rect.left - off
       tx = "-100%"
     }
-    // Panneau latéral : borné à la hauteur de la fenêtre (liste scrollable)
+    // Bornage vertical + hauteur bornée à la fenêtre (liste scrollable)
+    const ph = panelSize.value.height
+    if (ph > 0) {
+      const shift = ty === "0%" ? 0 : ty === "-100%" ? ph : ph / 2
+      top = clampEdge(top - shift, ph, vh) + shift
+    }
     panelMaxHeight.value = Math.max(0, vh - off * 2)
   }
 
@@ -308,6 +326,33 @@ const disableTracking = () => {
   window.removeEventListener("scroll", placePanel, true)
 }
 
+/**
+ * Re-mesure le panneau quand sa **taille** change (libellés, icônes, `actions` mises à
+ * jour…) : la bascule et la `max-height` restent justes, comme l'`autoUpdate` de Floating UI.
+ */
+let panelObserver: ResizeObserver | undefined
+const observePanel = () => {
+  if (typeof ResizeObserver === "undefined") return
+  panelObserver?.disconnect()
+  const el = panelEl.value
+  if (!el) return
+  panelObserver = new ResizeObserver(() => placePanel())
+  panelObserver.observe(el)
+}
+const stopObservingPanel = () => {
+  panelObserver?.disconnect()
+  panelObserver = undefined
+}
+
+// `position` / `offset` / `flip` peuvent changer **menu ouvert** : on replace aussitôt
+watch(
+  [placement, () => props.offset, () => props.flip],
+  () => {
+    if (open.value) placePanel()
+  },
+  { flush: "post" },
+)
+
 // ═════════ Ouverture / fermeture ═════════
 const toggle = () => (open.value ? close() : openMenu())
 
@@ -320,6 +365,7 @@ const openMenu = async () => {
   // Le panneau vient d'être monté : on remesure pour appliquer la bascule et la hauteur max
   // **avant** le paint (nextTick → microtâche), donc sans saut visible.
   if (panelEl.value) placePanel()
+  observePanel()
   ;(panelEl.value?.querySelector(".q-btn-actions__item:not(:disabled)") as HTMLElement | null)?.focus()
 }
 
@@ -327,6 +373,7 @@ const close = () => {
   if (!open.value) return
   open.value = false
   disableTracking()
+  stopObservingPanel()
 }
 
 // Clic extérieur (bouton ET panneau téléporté) → ferme
@@ -398,6 +445,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (typeof document !== "undefined") document.removeEventListener("mousedown", onDocMousedown, true)
   disableTracking()
+  stopObservingPanel()
 })
 </script>
 

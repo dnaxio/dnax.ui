@@ -3859,3 +3859,81 @@ près du bas, il sortait de l'écran. `QSelect` était déjà correct (sa propre
 **Vérif** : `bun test lib` → **662 pass / 0 fail** ; build docs EXIT 0 ; `/docs/components/
 btn-dropdown`, `/btn-actions`, `/autocomplete` → 200 avec les notes de bascule ; CSS compilé :
 `.q-btn-actions__panel{…overflow-y:auto;position:fixed…}` ; `/llms-full.txt` 404.
+
+**Suite (revue externe sur `@dnax/ui@0.0.81`)** : la revue listait les manques du popup
+(calcul unique à l'ouverture, pas de `innerHeight`, pas de bascule, pas de clamp, pas de
+`max-height`, pas de `watch` sur `position`). Tout est couvert **dans le dépôt** — le paquet
+publié 0.0.81 est simplement antérieur au correctif. Compléments ajoutés depuis :
+- `watch([placement, offset, flip], placePanel)` → changer `position` **menu ouvert** replace
+  immédiatement ;
+- **`ResizeObserver`** sur le panneau pendant l'ouverture (contenu dont la hauteur change →
+  re-mesure, comme `autoUpdate` de Floating UI) ; déconnecté à la fermeture/unmount ;
+- **bascule latérale** `right ↔ left` (même règle : si ça ne tient pas du côté demandé et que
+  l'autre a plus de place) + **bornage vertical** des panneaux latéraux (`clampEdge`) ;
+- filet CSS `.q-btn-actions__panel { max-height: calc(100dvh - 16px); overflow-y: auto }`
+  (le `max-height` inline, plus serré, reste prioritaire) ;
+- `QBtnDropdown` expose **`flip`** et le transmet au moteur.
+
+Vérif : 662 tests, build docs EXIT 0, CSS compilé
+`.q-btn-actions__panel{…max-height:calc(100dvh - 16px);position:fixed;overflow-y:auto}`.
+
+## « Retour » mobile (Android/Capacitor) — fermer le dernier overlay, pas l'app — 2026-11-10
+
+`filename: packages/ui/lib/overlayBack.ts`, `lib/overlayStack.ts`, `module.ts`
+
+**Besoin** (comportement Quasar) : sur mobile, le **bouton back matériel** doit fermer le
+dernier overlay ouvert (dialog, sheet, select en panneau…) au lieu de quitter la page/l'app —
+indispensable pour une app Capacitor.
+
+**État avant** : la pile LIFO + `useOverlayBack` + `installOverlayBackHandler` existaient déjà
+(11 composants les utilisent, le module Nuxt les installe), **mais aucun marqueur d'historique
+n'était poussé** : sur la première page (aucun historique), le back Android n'émet aucun
+`popstate` → Capacitor ferme l'app et le dialog reste affiché.
+
+**Décision**
+
+- `lib/overlayStack.ts` (pur, **7 tests**) : `createOverlayStack()` → `push` (désenregistreur
+  idempotent), `remove`, `top`, `size`, `closeTop` (retire **avant** d'appeler `close` →
+  ré-entrance sûre), `clear`, et un `onChange(size)`.
+- `lib/overlayBack.ts` : la pile est créée avec `onChange → syncMarker()`. **Invariant : un
+  marqueur `pushState` (même URL) tant qu'un overlay est ouvert** ; retiré par `history.back()`
+  quand le dernier se ferme « par l'UI » (avec un flag `ignorePop` pour ne pas traiter ce
+  popstate-là).
+- `popstate` (capture, avant vue-router) : `markerPending = false` **avant** `closeTop()` (sinon
+  le désenregistrement du composant retirerait un marqueur déjà consommé), puis on repose un
+  marqueur s'il reste des overlays. `consumedPop` + garde `router.beforeEach → false` pour
+  annuler la navigation.
+- **Nouveaux exports** : `requestOverlayBack()` (helper Capacitor : ferme le dernier overlay,
+  `false` sinon → l'app décide `App.exitApp()`), `overlayCount()`.
+- Documentation : section « Back button (Android / iOS) » dans `4.components/dialog.md`
+  (auto-install Nuxt `dnaxUi.overlayBack`, install manuelle, snippet Capacitor, tableau des
+  helpers).
+
+**Pièges**
+- Sans marqueur, la 1re page ne produit **aucun** popstate : c'est la cause racine du « l'app se
+  ferme au lieu de fermer le dialog ».
+- `history.back()` sur une entrée de **même document** (URL identique) ne recharge rien ; il ne
+  faut donc pas hésiter à nettoyer le marqueur à la fermeture.
+- Toujours mettre le listener en **capture** : un `@pointerdown.stop`/listener bubble du router
+  pourrait sinon consommer l'événement avant nous.
+
+**Vérif** : `bun test lib` → **669 pass / 0 fail** ; build docs EXIT 0 ; `/docs/components/dialog`
+→ 200 avec la section « Back button (Android / iOS) », `requestOverlayBack`, `overlayCount`,
+`installOverlayBackHandler` ; `/llms-full.txt` 404.
+
+**Suite — « back = fermer l'overlay, jamais un `router.back()` »** : le marqueur porte un **id**
+(`state.__dnaxOverlay = n`) et `dropMarker()` ne fait `history.back()` **que si l'entrée courante
+est bien la nôtre**. Si l'app a navigué entre-temps (le routeur a empilé une vraie entrée), on
+laisse le marqueur en place : la fermeture par l'UI ne provoque alors **aucun** retour de page.
+`requestOverlayBack()` / le désinstallateur appliquent la même vérification (`isCurrentMarker()`).
+
+Cycle « pop par l'utilisateur » : `popstate` (capture) → `consumedPop = true` → `markerPending =
+false` / `markerId = 0` → `closeTop()` → s'il reste des overlays, nouveau marqueur ; la garde
+`router.beforeEach` renvoie `false` une fois (navigation annulée), puis laisse passer.
+
+**Vérif dédiée** : `lib/overlayBack.test.ts` (**7 tests**) avec un **faux navigateur** (piles
+`history` + `popstate` synchrones + fausse garde de router) : marqueur posé à l'ouverture, un
+back = un overlay fermé (LIFO), URL inchangée, garde = `false` (pas de navigation), fermeture
+UI qui retire l'entrée, fermeture après navigation **sans** `history.back()`,
+`requestOverlayBack()`, et close() ré-entrant qui ne dépile pas deux fois. `afterAll` supprime
+le `window` factice pour ne pas influencer les autres fichiers. Total : **676 pass / 0 fail**.

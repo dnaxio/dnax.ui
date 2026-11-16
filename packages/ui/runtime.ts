@@ -18,7 +18,9 @@ export {
   registerOverlay,
   unregisterOverlay,
   hasOpenOverlays,
+  overlayCount,
   closeTopmostOverlay,
+  requestOverlayBack,
   useOverlayBack,
 } from "./lib/overlayBack"
 export type { OverlayHandle } from "./lib/overlayBack"

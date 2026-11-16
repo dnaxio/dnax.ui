@@ -82,3 +82,6 @@ export const clampLeft = (
   const maxEdge = Math.max(margin, viewportWidth - panelWidth - margin)
   return Math.round(Math.min(Math.max(left, margin), maxEdge))
 }
+
+/** Même calcul sur l'axe **vertical** (ou tout autre axe) : alias neutre de `clampLeft`. */
+export const clampEdge = clampLeft

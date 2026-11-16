@@ -432,3 +432,69 @@ const { open, onDialogHide, onDialogOK, onDialogCancel } = useDialogPluginCompon
 ### API
 
 <dnax-api name="QDialogProvider"></dnax-api>
+
+## Back button (Android / iOS) — close the last overlay
+
+Pressing the **hardware back button** (Android, Capacitor) or the back gesture (iOS) must close
+the **last opened overlay**, not leave the page or kill the app. That behaviour is built in and
+covers every overlay component: `QDialog`, `QBottomSheet`, `QActionSheet`, `QImagePreview`,
+`QSidebar`, `QLoading` and the panel modes of `QSelect` / `QAutocomplete` / `QDatePicker` /
+`QCountryPicker`.
+
+How it works:
+
+- each open overlay is registered in a **LIFO stack**, so back always closes the **topmost** one
+  (a dialog over a bottom sheet → the dialog closes first);
+- while at least one overlay is open, a **history entry is pushed** (`pushState`, same URL). This
+  is what makes the hardware button work even on the **first page** of the app — otherwise the
+  WebView has nothing to go back to and Capacitor exits the app;
+- a global `popstate` listener (capture phase, before vue-router) closes the top overlay and
+  cancels the navigation. Closing an overlay from the UI removes its history entry, so the
+  browser history never grows.
+
+### With Nuxt (automatic)
+
+The `@dnax/ui` module installs it for you (`overlayBack: true` by default):
+
+```ts
+export default defineNuxtConfig({
+  modules: ["@dnax/ui"],
+  dnaxUi: { overlayBack: true }, // false → disable
+})
+```
+
+### Without Nuxt (manual)
+
+```ts
+import { installOverlayBackHandler } from "@dnax/ui"
+
+installOverlayBackHandler()                 // no router
+installOverlayBackHandler(router)           // with vue-router: also cancels the navigation
+```
+
+### Capacitor with its own `backButton` listener
+
+If your app already registers `App.addListener("backButton")`, forward the event — the helper
+closes the last overlay and tells you whether it handled it:
+
+```ts
+import { App } from "@capacitor/app"
+import { requestOverlayBack } from "@dnax/ui"
+
+App.addListener("backButton", () => {
+  if (!requestOverlayBack()) App.exitApp()   // no overlay → quit the app
+})
+```
+
+Without such a listener, do nothing: Capacitor's default (WebView goes back → `popstate`) is
+already handled.
+
+### Helpers
+
+| Helper | Use |
+| --- | --- |
+| `requestOverlayBack()` | close the topmost overlay; `false` when none is open |
+| `closeTopmostOverlay()` | same, without the history plumbing |
+| `hasOpenOverlays()` | is anything open? |
+| `overlayCount()` | how many overlays are stacked |
+| `useOverlayBack(open, close, label?)` | for your **own** overlay components (registers while `open`) |

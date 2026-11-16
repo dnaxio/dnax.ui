@@ -187,7 +187,9 @@ export {
   registerOverlay,
   unregisterOverlay,
   hasOpenOverlays,
+  overlayCount,
   closeTopmostOverlay,
+  requestOverlayBack,
   useOverlayBack,
   installOverlayBackHandler,
 } from "./lib/overlayBack"
