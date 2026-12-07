@@ -5,7 +5,7 @@ import { ref } from "vue"
 
 defineProps<{
   /** Identifiant de la démo à afficher */
-  demo: "basic" | "slot" | "icon" | "states" | "panel" | "swipe"
+  demo: "basic" | "slot" | "icon" | "states" | "labelInside" | "panel" | "swipe"
 }>()
 
 // — 20 pays de test —
@@ -47,6 +47,10 @@ const modeDemo = ref<"inline" | "modal" | "sheet">("inline")
 
 // — Démo swipe-to-close —
 const swipeVal = ref("")
+
+// — Démo label-inside —
+const insideVal = ref("FR")
+const insideEmpty = ref("")
 </script>
 
 <template>
@@ -139,6 +143,27 @@ const swipeVal = ref("")
       error
       error-message="Choose a valid country"
       outlined
+    />
+  </div>
+
+  <div v-else-if="demo === 'labelInside'" class="demo-autocomplete">
+    <q-autocomplete
+      v-model="insideVal"
+      :options="countries"
+      option-value="code"
+      option-label="name"
+      label="Country"
+      label-inside
+      outlined
+    />
+    <q-autocomplete
+      v-model="insideEmpty"
+      :options="countries"
+      option-value="code"
+      option-label="name"
+      label="Country (filled)"
+      label-inside
+      filled
     />
   </div>
 

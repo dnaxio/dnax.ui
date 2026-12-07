@@ -121,6 +121,41 @@ Same field variants as `q-input` (`outlined`,
 ```
 ::
 
+## Label inside (floating)
+
+`label-inside` renders the label **inside** the control (Material-style floating label):
+centered while the suggestion is empty and the field idle, raised on focus or as soon as a
+value is set — on the border (`outlined`, with a notch) or at the top of the `filled`
+background. It doubles as the placeholder until it floats.
+
+::prose-show-case
+:dnax-demo-autocomplete{demo="labelInside"}
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const countries = [
+  { code: "FR", name: "France" },
+  { code: "DE", name: "Germany" },
+  { code: "IT", name: "Italy" },
+]
+
+const value = ref("FR")
+const empty = ref("")
+</script>
+
+<template>
+  <q-autocomplete v-model="value" :options="countries" option-value="code" option-label="name"
+    label="Country" label-inside outlined />
+  <q-autocomplete v-model="empty" :options="countries" option-value="code" option-label="name"
+    label="Country (filled)" label-inside filled />
+</template>
+```
+::
+
 ## Inline popup placement
 
 In `inline` mode (the default) the list is placed against the **viewport**, exactly like

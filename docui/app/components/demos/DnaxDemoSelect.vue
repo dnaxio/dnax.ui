@@ -5,7 +5,7 @@ import { ref } from "vue"
 
 defineProps<{
   /** Demo identifier to render */
-  demo: "basic" | "customKeys" | "outlined" | "multiple" | "primitives" | "panel" | "offset" | "direction" | "search"
+  demo: "basic" | "customKeys" | "outlined" | "labelInside" | "multiple" | "primitives" | "panel" | "offset" | "direction" | "search"
 }>()
 
 const colors = [
@@ -94,6 +94,29 @@ const city = ref<string | null>(null)
       clearable
       dense
     />
+  </div>
+
+  <div v-else-if="demo === 'labelInside'" class="demo-row">
+    <div class="demo-col">
+      <q-select
+        v-model="color"
+        :options="colors"
+        label="Color"
+        label-inside
+        outlined
+      />
+    </div>
+    <div class="demo-col">
+      <q-select
+        v-model="country"
+        :options="countries"
+        option-label="name"
+        option-value="id"
+        label="Country"
+        label-inside
+        filled
+      />
+    </div>
   </div>
 
   <div v-else-if="demo === 'multiple'" class="demo-field">

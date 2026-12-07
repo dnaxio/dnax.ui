@@ -17,6 +17,7 @@ defineProps<{
     | "mask"
     | "hint"
     | "background"
+    | "labelInside"
 }>()
 
 const text = ref("")
@@ -37,6 +38,10 @@ const errorEmail = ref("")
 const phone = ref("")
 const code = ref("")
 const birthDate = ref("")
+const insideName = ref("Hello World")
+const insideEmpty = ref("")
+const insideDense = ref("")
+const insideFilled = ref("Ada Lovelace")
 
 // — Fond des champs (`--q-field-bg`) —
 const fieldBgText = ref("")
@@ -89,6 +94,18 @@ const fieldBgs = [
     </div>
     <div class="demo-col">
       <q-input v-model="borderlessVal" label="Borderless" borderless />
+    </div>
+  </div>
+
+  <div v-else-if="demo === 'labelInside'" class="demo-row">
+    <div class="demo-col">
+      <q-input v-model="insideName" label="Required *" label-inside outlined />
+    </div>
+    <div class="demo-col">
+      <q-input v-model="insideFilled" label="Full name" label-inside filled />
+    </div>
+    <div class="demo-col">
+      <q-input v-model="insideEmpty" label="Email" label-inside dense type="email" />
     </div>
   </div>
 

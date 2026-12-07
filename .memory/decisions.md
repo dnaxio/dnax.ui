@@ -3937,3 +3937,161 @@ back = un overlay fermé (LIFO), URL inchangée, garde = `false` (pas de navigat
 UI qui retire l'entrée, fermeture après navigation **sans** `history.back()`,
 `requestOverlayBack()`, et close() ré-entrant qui ne dépile pas deux fois. `afterAll` supprime
 le `window` factice pour ne pas influencer les autres fichiers. Total : **676 pass / 0 fail**.
+
+## QSpreadsheet — type `textarea` (notes multi-lignes + dialogue de lecture) — 2026-12-03
+
+**Demande** : un champ multi-lignes (`Shift+Entrée`), replié sur **une** ligne avec « … » dès
+qu'on quitte l'édition, et un dialogue de lecture du texte complet au clic en mode lecture.
+
+**Implémentation**
+
+- `packages/ui/lib/textareaField.ts` (pur, **13 tests**) : `textareaRows(configured, text)`
+  (défaut 3, bornes 2–12, agrandi par le nombre de lignes) et `textareaStats(text)`
+  (`{ lines, chars }` — CRLF normalisé, un emoji = 1 point de code).
+- `QSpreadsheet.vue` : `"textarea"` dans `QSpreadsheetCellType`, config `column.textarea.rows`,
+  `editingIsTextarea` / `editingIsArea` (formule **ou** textarea) → même `<textarea>` d'édition :
+  `Shift+Entrée` = saut de ligne, `Entrée` = valider + descendre, `Échap` = annuler, `blur` = commit.
+- **Aperçu replié garanti** : `cellTextWrapClass` renvoie toujours `undefined` pour un `textarea`
+  (même si le format `wrap` est actif) et `rowContentHeight` l'ignore → une ligne + `…` (les `\n`
+  sont rendus comme des espaces par `white-space: nowrap`). La **valeur** garde ses `\n`
+  (`coerceValue` renvoie le texte brut non trimé).
+- **Lecture** : `onCellClick` (remplace l'appel direct à `openError`) ouvre le dialogue quand la
+  cellule est **verrouillée** (`readonly` / `disable` / `editable: false` / `cellReadonly` /
+  `lockedRanges`). `e.detail > 1` est ignoré pour laisser le double-clic **éditer**. Menu
+  contextuel → « Lire le texte complet » couvre le mode écriture.
+- **Dialogue = `QDialog`** (pas un panneau maison) : focus, Échap, verrou de scroll **et fermeture
+  par le bouton retour Android** (`useOverlayBack`). En-tête (libellé · réf. A1 · « n lignes ·
+  n caractères »), corps `white-space: pre-wrap` scrollable, boutons Copier / Fermer. La
+  visibilité (`previewVisible`) est **séparée** des données : le contenu reste pendant l'animation
+  de sortie.
+- i18n : `previewTitle`, `previewRead`, `previewStats`, `previewCopied` (en + fr).
+
+**Pièges**
+
+- Ne **jamais** ouvrir le dialogue au clic en mode écriture : la sélection (glisser, Delete,
+  frappe directe) deviendrait inutilisable sur ces colonnes. Clic = lecture seule uniquement.
+- `textareaStats` compte les points de code et normalise `\r\n` (sinon `chars` +1 par ligne).
+
+**Bug pré-existant corrigé** : les libellés EN `noValues` / `noColsYet` valaient
+`"{{ t('noValues') }}"` (auto-interpolation) → remplacés par `"No values"` /
+`"Add a column with the toolbar (+) or right-click to start."`.
+
+**Vérif** : `bun test lib` → **699 pass / 0 fail** (42 fichiers) ; `docui` build EXIT 0 ;
+`/docs/components/spreadsheet` → **200** avec « Multi-line notes », `demo="textarea"` et les
+classes `q-spreadsheet__cell--textarea` / `--textarea-preview` dans le HTML SSR ; la modale n'est
+pas rendue à l'état fermé.
+
+## QSpreadsheet — `random` : compteur incrémental (`increment`) — 2026-12-03
+
+**Demande** : des références séquentielles (`REG-001`, `REG-002`…) en plus de la partie
+aléatoire, avec préfixe **ou** suffixe et zéro-remplissage (`padStart`), numéro basé sur la
+**position du document** dans le tableau.
+
+**API** (`lib/randomValue.ts`, pur, **24 tests** au total) :
+
+```ts
+random: {
+  length: 0,                                   // 0 = séquence pure (autorisé **avec** increment)
+  prefix: "REG-",                              // texte fixe (existant)
+  increment: { position: "prefix", from: 1, step: 1, pad: 3, separator: "-" },
+}
+```
+
+- `position` : `"prefix"` (défaut, `REG-001-K4M9`) ou `"suffix"` (`K4M9-001`) ;
+- `from`/`step` : numéro de la **première ligne** et pas ; `pad` : zéros à gauche
+  (`padStart`, borné 0–20) ; `separator` : entre compteur et partie aléatoire (`""` = collé,
+  jamais de séparateur orphelin quand une partie est vide) ;
+- `randomLength({ length: 0 })` reste **1** (compat) ; `0` n'est accepté qu'avec `increment`.
+
+**Fonctions pures** : `incrementValue(index, options, used)` (`from + index*step`, avancé par
+`step` tant que le numéro est pris — insertion au milieu sans doublon), `formatIncrement`,
+`randomValueFor` / `randomValueUniqueFor` (compteur + tirage), `usedIncrements(values, options)`
+(relit les numéros existants : tête pour `prefix`/séquence pure, queue après le **séparateur**
+pour `suffix` — une valeur étrangère n'alimente pas le compteur).
+
+**SFC** : `randomForColumn(col, index, extra?, skipRows?)` reçoit la position **document**
+(`rowOffset.value + rowIndex`, pagination comprise). `generateRandom()` exclut les lignes ciblées
+du calcul des numéros pris (`skipRows`) pour ne pas décaler le compteur quand on regénère.
+
+**Pièges**
+- Ne pas laisser `length: 0` produire **zéro** caractère sans `increment` (régression : les
+  colonnes `random` existantes deviendraient vides).
+- Pour `position: "suffix"`, exiger le **séparateur** lors de la relecture des numéros : sinon
+  n'importe quelle valeur numérique de la colonne (42) serait comptée comme compteur.
+
+**Vérif** : `bun test lib` → **713 pass / 0 fail** (42 fichiers) ; docs build EXIT 0 ;
+`/docs/components/spreadsheet` 200 avec « Sequential numbers (`increment`) » et la démo
+`REG-001`/`REG-002` rendue en SSR.
+
+## `radius` : QCheckbox et QRadio alignés sur `componentProps` — 2026-12-03
+
+**Symptôme** : dans `QTable` (sélection multiple = checkboxes, sélection simple = radios), les
+contrôles gardaient leur rayon **codé en dur** (3px carré / 50% rond) alors que `QConfigProvider`
+appliquait `componentProps.default.radius` (ou `<Nom>.radius`) partout ailleurs (`--q-radius` pour
+les champs/panneaux, `useRadius` pour QCard/QDialog/QBtn/QInput…).
+
+**Correctif** : `QCheckbox` et `QRadio` exposent désormais la prop `radius?: RadiusProp`
+(échelle `none|xs|sm|md|lg` ou `true` = forme native) et la résolvent avec
+`useRadius("QCheckbox" | "QRadio", () => props.radius)` — même précédence que les autres
+composants : prop → `componentProps.<Nom>.radius` → `componentProps.default.radius`.
+
+- `QCheckbox` : `border-radius` inline sur `.q-checkbox__box` uniquement quand une **échelle**
+  est configurée (`radiusValue` ≠ undefined) ; `true`/absent → 3px natif (aucun changement).
+- `QRadio` : rayon inline sur `.q-radio__circle` **et** `.q-radio__dot` (un rond « carré » garde
+  un point cohérent) ; `true`/absent → 50% natif. Un `default.radius` global rend donc les
+  radios « squircle » — pour les garder rondes : `componentProps: { QRadio: { radius: true } }`.
+- Aucune modification de `QTable` : les `q-checkbox` / `q-radio` de la colonne de sélection
+  résolvent eux-mêmes la config (l'injection traverse le composant).
+
+**Pièges**
+- Ne **pas** remplacer les rayons natifs par `var(--q-radius, 3px)` : `--q-radius` vaut toujours
+  `0px` à `:root` (donc le fallback ne joue jamais) → tous les contrôles deviendraient carrés par
+  défaut. Le motif correct du projet = `useRadius` + style inline **seulement si configuré**.
+- `radius: true` = **forme native**, jamais une échelle (cf. `radiusValue(true) === undefined`).
+
+**Docs** : tableau `radius: true` de `2.layouts/1.config-provider.md` (familles QCheckbox/QRadio),
+sections **Radius** dans `4.components/checkbox.md` et `radio.md`, démo « theme » enrichie d'une
+checkbox.
+
+**Vérif** : `bun test lib` → 713 pass / 0 fail ; diagnostics 0 ; build docs EXIT 0 ;
+`/docs/layouts/config-provider`, `/docs/components/checkbox`, `/docs/components/radio` → 200 avec
+les sections/tableaux attendus.
+
+## Champs — label INSIDE (`label-inside`, placeholder flottant Material) — 2026-12-03
+
+**Demande** : pouvoir afficher le label **dans** le contrôle (au lieu d'au-dessus) sur
+`q-input`, `q-select`, `q-autocomplete` — label sur la bordure (`outlined`) ou en haut du fond
+(`filled`), comme les champs Material des captures fournies.
+
+**API** : `labelInside?: boolean` (kebab `label-inside`) sur `QInput`, `QSelect`,
+`QAutocomplete` (+ `QInputPassword`, qui transmet `$props`). Le label intérieur sert de
+placeholder tant qu'il n'est pas remonté (`placeholderText` → `undefined` si `!floatActive`) ;
+il remonte au focus, à l'**ouverture du popup** (`QSelect`/`QAutocomplete`, ajout à la liste
+des conditions) ou dès qu'une valeur existe.
+
+**CSS** (`.q-field--label-inside`, `styles/main.css`) :
+- le CSS `.q-field__label` (absolu dans `.q-field__control`) existait déjà mais était **mort** :
+  aucun composant ne le rendait → réutilisé ;
+- `outlined` / variante par défaut : label posé sur la bordure (`top: 0`,
+  `translateY(-50%)`, `padding: 0 4px`, `margin-left: -4px`) avec une **encoche**
+  `--q-field-notch-bg` ;
+- `filled` : `padding-top: 16px` sur le contrôle (+ `min-height: 52px` ; dense 12/44) et label
+  flottant à `top: 6px` — la valeur reste en bas ;
+- `borderless` : label remonté au-dessus du texte, sans fond ;
+- état : `--primary` au focus, `--negative` en erreur ; dark = blanc translucide.
+
+**Pièges**
+- Ne mettre un `background` sur le label **que** dans l'état remonté : sinon il masque la
+  bordure au centre du champ.
+- `--q-field-notch-bg` dépend de la variante : le contrôle `outlined` est **transparent**
+  (→ `--background`), la variante par défaut a un fond opaque (→ `--q-field-bg` / `#fff`,
+  `--muted` en dark). Sur une carte en dark, surcharger `--q-field-notch-bg: var(--card)`.
+- L'ancienne règle `.q-input.q-field--float .q-field__label { top: 6px }` ne s'appliquait à
+  rien (label jamais rendu) ; remplacée par les règles scoped `--label-inside`.
+
+**Docs** : sections « Label inside (floating) » dans `input.md`, `select.md`,
+`autocomplete.md` + démos `demo="labelInside"` (DnaxDemoInput / Select / Autocomplete).
+
+**Vérif** : `bun test lib` → 713 pass / 0 fail ; diagnostics 0 ; build docs EXIT 0 ;
+`/docs/components/{input,select,autocomplete}` → 200 avec 3 / 2 / 2 champs
+`q-field--label-inside` et `<label class="q-field__label">` dans le HTML SSR.

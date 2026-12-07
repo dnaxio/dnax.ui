@@ -114,6 +114,44 @@ const frameworks = [
 ```
 ::
 
+## Label inside (floating)
+
+`label-inside` puts the label **inside** the field (Material-style floating label). It stays
+centered while nothing is selected and the field is idle, then rises on focus / as soon as a
+value is chosen — onto the border for `outlined`, at the top of the `filled` background. It
+also acts as the placeholder until it floats.
+
+::prose-show-case
+:dnax-demo-select{demo="labelInside"}
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const colors = [
+  { value: "red", label: "Red" },
+  { value: "green", label: "Green" },
+  { value: "blue", label: "Blue" },
+]
+const countries = [
+  { id: "fr", name: "France" },
+  { id: "jp", name: "Japan" },
+]
+
+const color = ref(null)
+const country = ref(null)
+</script>
+
+<template>
+  <q-select v-model="color" :options="colors" label="Color" label-inside outlined />
+  <q-select v-model="country" :options="countries" option-label="name" option-value="id"
+    label="Country" label-inside filled />
+</template>
+```
+::
+
 ## Multiple selection
 
 With `multiple` the `v-model` becomes an array; `use-chips` displays each selection as a removable chip.

@@ -4,6 +4,8 @@
 import { computed } from "vue"
 import { cn } from "../lib/utils"
 import { colorValue } from "../lib/colors"
+import { radiusValue, useRadius } from "../lib/useComponentProps"
+import type { RadiusProp } from "../lib/useComponentProps"
 
 interface Props {
   modelValue?: unknown
@@ -22,6 +24,12 @@ interface Props {
   label?: string
   /** Label à gauche du contrôle */
   leftLabel?: boolean
+  /**
+   * Coins du rond : échelle `none` | `xs` | `sm` | `md` | `lg` (ou `true` = forme native,
+   * c'est-à-dire **rond**). Défaut : `componentProps.QRadio.radius`, puis
+   * `componentProps.default.radius` (`q-config-provider`) — comme les autres contrôles.
+   */
+  radius?: RadiusProp
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -48,6 +56,11 @@ const selectedValue = computed(() => props.val ?? trueValue.value)
 const isSelected = computed(() => props.modelValue === selectedValue.value)
 const isDisabled = computed(() => props.disable || props.readonly)
 
+// `radius` : prop > componentProps.QRadio > componentProps.default (comme QCard, QInput…)
+// `true` = forme native (**rond**, 50% en CSS) ; une échelle rend le rond plus ou moins carré.
+const effectiveRadius = useRadius("QRadio", () => props.radius)
+const circleRadius = computed(() => radiusValue(effectiveRadius.value))
+
 const select = () => {
   if (isDisabled.value) return
   emit("update:modelValue", selectedValue.value)
@@ -55,14 +68,22 @@ const select = () => {
 
 const circleStyle = computed<Record<string, string>>(() => {
   const style: Record<string, string> = {}
+  const radius = circleRadius.value
+  if (radius !== undefined) style.borderRadius = radius
   const color = colorValue(props.color)
   if (isSelected.value || props.keepColor) style.borderColor = color
   return style
 })
 
-const dotStyle = computed<Record<string, string>>((): Record<string, string> =>
-  isSelected.value ? { backgroundColor: colorValue(props.color) } : {},
-)
+const dotStyle = computed<Record<string, string>>((): Record<string, string> => {
+  const style: Record<string, string> = isSelected.value
+    ? { backgroundColor: colorValue(props.color) }
+    : {}
+  // Le point suit le même rayon que le rond (sinon un rond carré garderait un point rond)
+  const radius = circleRadius.value
+  if (radius !== undefined) style.borderRadius = radius
+  return style
+})
 
 const rootClasses = computed(() =>
   cn(

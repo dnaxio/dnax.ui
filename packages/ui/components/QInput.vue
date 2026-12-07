@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // QInput — API Quasar : <q-input v-model="…" label="Email" outlined dense clearable counter maxlength="60" hint error error-message />
-// Variants : outlined (défaut) | filled | borderless ; le label est toujours affiché au-dessus du champ.
+// Variants : outlined (défaut) | filled | borderless ; par défaut le label est affiché au-dessus
+// du champ — `label-inside` le rend **dans** le champ (placeholder flottant, style Material).
 // Multiligne : `autogrow` (auto-extension plafonnée à `max-rows`), `rows` (lignes visibles)
 // ou `resize` — pour un champ multiligne complet, préférer `<q-input-textarea>`.
 import { computed, ref } from "vue"
@@ -17,6 +18,13 @@ interface Props {
   type?: "text" | "password" | "number" | "email" | "search" | "tel" | "url"
   /** Label affiché au-dessus du champ */
   label?: string
+  /**
+   * Label **à l'intérieur** du champ (placeholder flottant, style Material) : centré tant que
+   * le champ est vide et inactif, puis remonté sur la bordure (`outlined`, variante par défaut)
+   * ou en haut du fond (`filled`) dès le focus ou qu'une valeur est présente.
+   * `false` (défaut) : label au-dessus du champ.
+   */
+  labelInside?: boolean
   /** @deprecated Le label est toujours affiché au-dessus — cette prop est ignorée */
   stackLabel?: boolean
   /** Aide affichée sous le champ */
@@ -71,6 +79,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   type: "text",
+  labelInside: false,
   stackLabel: false,
   error: false,
   counter: false,
@@ -183,12 +192,18 @@ const displayValue = computed(() => {
 
 const floatActive = computed(() => focused.value || value.value !== "" || props.stackLabel)
 
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  props.labelInside && props.label && !floatActive.value ? undefined : props.placeholder,
+)
+
 const fieldClasses = computed(() =>
   cn(
     "q-input",
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    props.labelInside && "q-field--label-inside",
     effectiveRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
@@ -254,7 +269,7 @@ const showClear = computed(
 
 const commonAttrs = computed(() => ({
   maxlength: props.maxlength,
-  placeholder: props.placeholder,
+  placeholder: placeholderText.value,
   autocomplete: props.autocomplete,
   disabled: props.disable || undefined,
   readonly: props.readonly || undefined,
@@ -267,8 +282,9 @@ const inputAttrs = computed(() => ({ ...commonAttrs.value, type: props.type }))
 
 <template>
   <div class="q-input" :class="fieldClasses" :style="roundedStyle">
-    <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div class="q-field__control">
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <slot name="prepend">
         <Icon v-if="iconLeft" :icon="iconLeft" class="q-field__icon" aria-hidden="true" />
       </slot>

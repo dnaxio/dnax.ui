@@ -31,6 +31,7 @@ below is the **complete list** of cell types: the editor each one opens, the val
 | --- | --- | --- | --- |
 | `string` · default | text input | string — `"Ada"` | left aligned; `format` applies |
 | `text` | text input | string (may hold newlines) | alias of `string`; wraps once the row is wrapped (`Wrap text`) |
+| `textarea` | **multi-line** textarea (`Shift+Enter` = new line, `Enter` = validate) | string (newlines kept) — `"line 1\nline 2"` | always collapses to **one line** with `…` when long; in read-only mode a click opens the full text in a dialog (`textarea.rows` sets the editor height — see **Multi-line notes**) |
 | `number` | numeric input (`inputmode="decimal"`) | number — `18.5` | right aligned; use `format` for `$` / `%` |
 | `integer` | numeric input (`inputmode="numeric"`) | number, truncated (`Math.trunc`) — `39` | right aligned |
 | `email` | native `type="email"` | string — `"ada@dnax.dev"` | mobile keyboard / native hint |
@@ -42,6 +43,7 @@ below is the **complete list** of cell types: the editor each one opens, the val
 | `select` | filterable option list (`options`) | the option `value` (see `option-value`) — `"tea"` | a colored badge with `chip: true`, else its label |
 | `multiselect` | checkbox option list (`options`) | an **array** of values (see `option-value`) — `["tea","beer"]` (`[]` when empty) | one badge per value with `chip: true`, else the labels joined with `, ` |
 | `attachment` | hidden file picker (`Enter`, double-click, or the `+` chip) | an **array** of `{ id, name, size, type, url? }` (`null` when empty) | image thumbnail or typed icon + name, one removable chip per file; `accept` / `multiple` / `maxFiles` / `maxFileSize` drive the picker |
+| `random` | text input (editable) | string — `"SO-4F7K2Q"` | **generated** value (monospace): filled when a row is created, unique per column; `random` options drive the draw, `increment` turns it into a sequence (`REG-001`) — see **Random codes** |
 
 Two rules hold for **every** type:
 
@@ -92,6 +94,118 @@ const rows = ref([
 ```
 ::
 
+### Random codes (`type: "random"`)
+
+A column that **generates its values**: references, ticket numbers, codes… A value is drawn when
+a row is created (toolbar `+`, insertion) and is kept **unique** in the column (best effort, 50
+tries). The cell stays editable, and `generateRandom()` re-draws on demand.
+
+```ts
+const columns = [
+  { name: "ref", label: "Reference", type: "random",
+    random: { prefix: "SO-", length: 6, charset: "alphanumeric" } },       // SO-4F7K2Q
+  { name: "ticket", label: "Ticket", type: "random",
+    random: { charset: "number", length: 8 } },                            // 00451278
+  { name: "batch", label: "Batch", type: "random",
+    random: { charset: "alpha", length: 4, uppercase: false, suffix: "-FR" } }, // kdme-FR
+]
+```
+
+| `random.*` | Default | Meaning |
+| --- | --- | --- |
+| `charset` | `"alphanumeric"` | `"number"` (digits), `"alpha"` (letters) or `"alphanumeric"` |
+| `length` | `8` | characters drawn (**excluding** prefix/suffix), clamped to 1–64 — `0` = no random part (pure sequence, with `increment`) |
+| `prefix` / `suffix` | `""` | fixed text before / after (`"SO-"`, `"-FR"`) |
+| `uppercase` | `true` | upper-case letters |
+| `increment` | — | **sequential counter** driven by the row position — see below |
+
+#### Sequential numbers (`increment`)
+
+Add an **incremental counter** to a `random` column: `REG-001`, `REG-002`… The number comes from
+the **row position in the document** (page offset included) and is zero-filled on the left with
+`pad` (`String.padStart`) — it can sit before (`position: "prefix"`, default) or after
+(`"suffix"`) the random part. With `length: 0` the counter is the whole value:
+
+```ts
+const columns = [
+  // Pure sequence: REG-001, REG-002, REG-003…
+  { name: "reg", label: "Reg. no", type: "random",
+    random: { length: 0, prefix: "REG-", increment: { pad: 3 } } },
+
+  // Counter + random part: REG-001-K4M9, REG-002-7QZ2…
+  { name: "ref", label: "Reference", type: "random",
+    random: { length: 4, prefix: "REG-", increment: { pad: 3 } } },
+
+  // Counter after the random part: K4M9-001
+  { name: "batch", label: "Batch", type: "random",
+    random: { length: 4, increment: { position: "suffix", pad: 3 } } },
+]
+```
+
+| `increment.*` | Default | Meaning |
+| --- | --- | --- |
+| `position` | `"prefix"` | `"prefix"` (counter before the random part) or `"suffix"` (after) |
+| `from` | `1` | number of the **first row** of the document |
+| `step` | `1` | step between two rows |
+| `pad` | `0` | minimum width, zero-filled on the left (`pad: 3` → `001`, max 20) |
+| `separator` | `"-"` | between the counter and the random part (`""` = glued) |
+
+- the counter is computed when the row is created and when `generateRandom()` runs; a number
+  already used by another row is skipped (`+ step`), so inserting a row in the middle never
+  duplicates a reference;
+- with pagination the counter keeps counting across pages (`page offset + row index`).
+
+Worth knowing:
+
+- the value is stored as a **string** (leading zeros survive) — `type: "number"` would drop them,
+  and the mobile keyboard still switches to `numeric` for `charset: "number"`;
+- **uniqueness** is checked against the values already present in the column *and* the batch
+  being drawn; with a tiny space (2 digits, 500 rows) duplicates can happen after 50 tries;
+- `generateRandom()` (on the template ref) re-draws: `generateRandom()` (every `random` column of
+  the selection), `generateRandom(3, "ref")` (one cell) or `generateRandom(undefined, "ref")`
+  (the whole selected column); locked cells are skipped and an undo entry is created;
+- `prefill` never overwrites a generated value (it only fills **empty** cells).
+
+::prose-show-case
+:dnax-demo-spreadsheet{demo="random"}
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref, useTemplateRef } from "vue"
+
+const columns = [
+  { name: "reg", label: "Reg. no", type: "random", width: 140,
+    random: { length: 0, prefix: "REG-", increment: { pad: 3 } } },
+  { name: "ref", label: "Reference", type: "random", width: 150,
+    random: { prefix: "SO-", length: 6 } },
+  { name: "client", label: "Client", width: 160 },
+  { name: "ticket", label: "Ticket", type: "random", width: 130,
+    random: { charset: "number", length: 8 } },
+]
+
+const rows = ref([
+  { reg: "REG-001", ref: "SO-K3M9QZ", client: "Acme", ticket: "00451278" },
+  { reg: "REG-002", ref: "SO-8P2WDA", client: "Globex", ticket: "00918233" },
+])
+const grid = useTemplateRef("grid")
+</script>
+
+<template>
+  <q-spreadsheet
+    ref="grid"
+    v-model:rows="rows"
+    :columns="columns"
+    height="200px"
+    bordered
+  />
+  <button @click="grid?.addRow()">new row</button>
+  <button @click="grid?.generateRandom()">regenerate selection</button>
+</template>
+```
+::
+
 ### Time picker
 
 `type: "time"` opens the **native time picker**. The stored value is a normalized `HH:MM`
@@ -127,6 +241,59 @@ const rows = ref([
 </template>
 ```
 
+::
+
+### Multi-line notes (`type: "textarea"`)
+
+`type: "textarea"` is for long text — notes, remarks, addresses… The editor is a real
+**multi-line textarea**: `Shift+Enter` inserts a line, `Enter` validates and moves down, `Escape`
+cancels and `blur` commits. `textarea.rows` sets its visible height (2–12, default `3`) and the
+editor also grows with the content.
+
+When the cell loses focus it **collapses to a single line**, ending with `…` when the text is
+longer than the column — the value itself keeps every newline. The full text stays reachable:
+
+- in **read-only** mode — `readonly`, `editable: false`, `cellReadonly` or `lockedRanges` — a
+  **click** on the cell opens a dialog with the whole content, its line/character count and a
+  **Copy** button (a `QDialog`, so the Android back button closes it too);
+- while the cell is editable: **double-click** to edit, or right-click → *Read full text*.
+
+```ts
+const columns = [
+  { name: "subject", label: "Subject", width: 160 },
+  { name: "note", label: "Note", type: "textarea", width: 280, textarea: { rows: 4 } },
+  { name: "terms", label: "Terms", type: "textarea", width: 240, editable: false },
+]
+```
+
+| `textarea.*` | Default | Meaning |
+| --- | --- | --- |
+| `rows` | `3` | visible lines of the editor, clamped to 2–12 (it also grows with the content) |
+
+::prose-show-case
+:dnax-demo-spreadsheet{demo="textarea"}
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const columns = [
+  { name: "subject", label: "Subject", width: 150 },
+  { name: "note", label: "Note", type: "textarea", width: 280, textarea: { rows: 3 } },
+  { name: "terms", label: "Terms (read-only)", type: "textarea", width: 260, editable: false },
+]
+
+const rows = ref([
+  { subject: "Kickoff", note: "Line one\nLine two", terms: "Read-only terms…" },
+])
+</script>
+
+<template>
+  <q-spreadsheet v-model:rows="rows" :columns="columns" height="220px" bordered />
+</template>
+```
 ::
 
 ## Attachments
@@ -2205,13 +2372,16 @@ follow the array order).
 | `label` | string | Header text (defaults to `name`) |
 | `width` | number · string | Column width (px or CSS) — draggable on the header |
 | `minWidth` / `maxWidth` | number | Resize bounds (60 / 600 default) |
-| `type` | `string`, `text`, `number`, `integer`, `email`, `url`, `date`, `datetime`, `boolean`, `select`, `multiselect` | Editor, stored value & rendering — see the **Cell types** table |
+| `type` | `string`, `text`, `textarea`, `number`, `integer`, `email`, `url`, `date`, `datetime`, `boolean`, `select`, `multiselect` | Editor, stored value & rendering — see the **Cell types** table |
 | `editable` | boolean · default `true` | `false` locks the column |
 | `align` | `left` / `center` / `right` | Text alignment (numbers right by default) |
 | `options` | `{ value, label, color? }[]` · any object array | For `select` / `multiselect` — chips with `chip: true`. Raw shapes need `optionLabel` / `optionValue` |
 | `optionLabel` | string · `(opt) => any` · default `"label"` | Key/accessor of the displayed label (cell, badge, editor, sort, filter, CSV) |
 | `optionValue` | string · `(opt) => any` · default `"value"` | Key/accessor of the value stored in `rows` — must be **primitive and unique** |
 | `chip` | boolean | Renders `select` / `multiselect` values as colored badges |
+| `textarea` | `{ rows?: number }` | For `type: "textarea"` — visible editor lines (2–12, default `3`), grows with the content — see **Multi-line notes** |
+| `accept` / `multiple` / `maxFiles` / `maxFileSize` | string / boolean / number | For `type: "attachment"` — picker filters and quota — see **Attachments** |
+| `random` | `{ charset?, length?, prefix?, suffix?, uppercase?, increment? }` | For `type: "random"` — the draw, plus an optional **sequence** (`REG-001`) — see **Random codes** / **Sequential numbers** |
 | `validation` | object `{ min?, max?, integer?, pattern?, required?, list?, message?, schema? }` · ArkType string | Input validation — object or expression (`"number < 4"`); rejects & marks the cell red |
 | `format` | `(value, row) => any` | Display formatter (stored value untouched) |
 | `cellClass` / `cellBackground` | `(value, row) => …` | Per-cell class / background |

@@ -130,6 +130,23 @@ const liked = ref(true)
 ```
 ::
 
+## Radius
+
+`radius` follows the same scale as every other control — `none` (square), `xs`, `sm`, `md`,
+`lg` — and falls back to `<q-config-provider>`'s `componentProps`
+(`componentProps.QCheckbox.radius`, then `componentProps.default.radius`):
+
+```vue
+<q-config-provider :theme="{ componentProps: { default: { radius: 'sm' } } }">
+  <q-checkbox v-model="ok" label="Aligned with the other controls" />
+</q-config-provider>
+
+<q-checkbox v-model="ok" radius="md" label="Rounded square" />
+<q-checkbox v-model="ok" radius="none" label="Square" />
+```
+
+`radius` set to `true` keeps the **native** shape (the default 3px square) — no scale applied.
+
 ## API
 
 <dnax-api name="QCheckbox"></dnax-api>

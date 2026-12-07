@@ -88,6 +88,12 @@ interface Props {
   /** Affichage custom de la sélection (string ou fonction) */
   displayValue?: string | ((opt: any) => any)
   label?: string
+  /**
+   * Label **à l'intérieur** du champ (placeholder flottant, style Material) : centré tant que
+   * le champ est vide et inactif, puis remonté sur la bordure (`outlined`, variante par défaut)
+   * ou en haut du fond (`filled`) dès le focus ou qu'une valeur est sélectionnée.
+   */
+  labelInside?: boolean
   stackLabel?: boolean
   hint?: string
   error?: boolean
@@ -156,6 +162,7 @@ const props = withDefaults(defineProps<Props>(), {
   emitValue: false,
   hideSelected: false,
   maxValues: 0,
+  labelInside: false,
   stackLabel: false,
   error: false,
   outlined: false,
@@ -510,7 +517,17 @@ const showDisplay = computed(
 )
 
 const floatActive = computed(
-  () => focused.value || query.value !== "" || selectedOptions.value.length > 0 || props.stackLabel,
+  () =>
+    focused.value ||
+    open.value ||
+    query.value !== "" ||
+    selectedOptions.value.length > 0 ||
+    props.stackLabel,
+)
+
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  props.labelInside && props.label && !floatActive.value ? undefined : props.placeholder,
 )
 
 const fieldClasses = computed(() =>
@@ -519,6 +536,7 @@ const fieldClasses = computed(() =>
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    props.labelInside && "q-field--label-inside",
     effectiveFieldRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
@@ -732,8 +750,9 @@ const sheetClass = computed(() => [`q-select__sheet--${props.mode}`, modeOptions
 
 <template>
   <div ref="rootEl" class="q-select" :class="fieldClasses" :style="fieldRadiusStyle" v-bind="$attrs">
-    <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div class="q-field__control" @click="onControlClick">
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <slot name="prepend">
         <Icon v-if="iconLeft" :icon="iconLeft" class="q-field__icon" aria-hidden="true" />
       </slot>
@@ -763,7 +782,7 @@ const sheetClass = computed(() => [`q-select__sheet--${props.mode}`, modeOptions
         ref="inputEl"
         class="q-field__native"
         :value="inputDisplay"
-        :placeholder="placeholder"
+        :placeholder="placeholderText"
         :disabled="disable || undefined"
         :readonly="readonly || undefined"
         role="combobox"
@@ -779,7 +798,7 @@ const sheetClass = computed(() => [`q-select__sheet--${props.mode}`, modeOptions
         class="q-select__display"
         :class="{ 'q-select__display--placeholder': !displayText }"
       >
-        {{ displayText || placeholder }}
+        {{ displayText || placeholderText }}
       </span>
 
       <span v-if="loading" class="q-spinner-ring q-autocomplete__spinner" aria-hidden="true" />

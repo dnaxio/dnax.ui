@@ -20,6 +20,7 @@ import type {
   QSpreadsheetValidation,
   QSpreadsheetValidationRule,
 } from "../lib/spreadsheetValidation"
+import type { RandomCharset, RandomValueOptions } from "../lib/randomValue"
 
 export type {
   QSpreadsheetFill,
@@ -36,10 +37,13 @@ export type {
   QSpreadsheetValidation,
   QSpreadsheetValidationRule,
 } from "../lib/spreadsheetValidation"
+export type { RandomCharset, RandomValueOptions } from "../lib/randomValue"
 
 export type QSpreadsheetCellType =
   | "string"
   | "text"
+  /** Texte **multi-lignes** : `Shift+Entrée` = saut de ligne, `Entrée` = valider */
+  | "textarea"
   | "number"
   | "integer"
   | "email"
@@ -51,6 +55,7 @@ export type QSpreadsheetCellType =
   | "select"
   | "multiselect"
   | "attachment"
+  | "random"
 
 /**
  * Fichier joint stocké dans une cellule `attachment`. **Sans** l'objet `File` (qui n'est
@@ -237,6 +242,33 @@ export interface QSpreadsheetColumn {
    * Pour désigner un bloc par ses coordonnées, préférer `lockedRanges`.
    */
   cellReadonly?: (val: any, row: Record<string, any>, rowIndex: number) => boolean
+  /**
+   * Pour `type: "random"` : génération des valeurs (codes, références, tickets…).
+   *
+   * - `charset` — `"number"` (chiffres), `"alpha"` (lettres) ou `"alphanumeric"` (défaut) ;
+   * - `length` — nombre de caractères aléatoires (défaut 8, borné 1–64), **hors** préfixe/suffixe ;
+   * - `prefix` / `suffix` — texte fixe ajouté (`"SO-"`, `"-FR"`) ;
+   * - `uppercase` — majuscules (défaut `true`) ;
+   * - `increment` — **compteur incrémental** basé sur la **position de la ligne** dans le document :
+   *   `position` (`"prefix"` par défaut = avant la partie aléatoire, `"suffix"` = après), `from`
+   *   (1), `step` (1), `pad` (zéros à gauche : `pad: 3` → `001`, `padStart`) et `separator` (`"-"`).
+   *   `length: 0` donne une **séquence pure** : `{ prefix: "REG-", length: 0, increment: { pad: 3 } }`
+   *   → `REG-001`, `REG-002`… Un numéro déjà pris décale le compteur (insertion au milieu).
+   *
+   * Une valeur est générée à la **création** d'une ligne (bouton « + », insertion) ; unique
+   * parmi les valeurs existantes de la colonne (best effort). `generateRandom()` (méthode
+   * exposée) (re)génère la sélection courante.
+   */
+  random?: RandomValueOptions
+  /**
+   * Pour `type: "textarea"` : nombre de lignes visibles de l'éditeur (2–12, défaut 3).
+   * L'éditeur grandit avec le contenu, sans dépasser 12 lignes (il défile au-delà).
+   *
+   * La cellule repliée tient sur **une seule ligne** (fin « … » si le texte est long) ;
+   * en **lecture seule** (colonnes `editable: false`, `cellReadonly`, `lockedRanges`,
+   * `readonly`), un clic ouvre le texte complet dans une boîte de dialogue.
+   */
+  textarea?: { rows?: number }
   headerClass?: string
   headerStyle?: string
 }
@@ -310,6 +342,7 @@ export type {
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import QInnerLoading from "./QInnerLoading.vue"
+import QDialog from "./QDialog.vue"
 import { cn } from "../lib/utils"
 import { icons } from "../lib/icons"
 import { colorValue, foregroundFor } from "../lib/colors"
@@ -318,6 +351,8 @@ import type { RadiusProp } from "../lib/useComponentProps"
 import { evaluateFormula, isError, FormulaError, collectFormulaErrors, formulaErrorKey } from "../lib/formula"
 import type { FormulaErrorReport, FormulaValue } from "../lib/formula"
 import { withAutoFormulas } from "../lib/formulaColumn"
+import { randomValueUniqueFor, usedIncrements } from "../lib/randomValue"
+import { textareaRows, textareaStats } from "../lib/textareaField"
 import {
   colLetter,
   colFromLetters,
@@ -596,13 +631,13 @@ const I18N = {
     next: "Next",
     filterTitle: "Filter column",
     selectAll: "Select all",
-    noValues: "{{ t('noValues') }}",
+    noValues: "No values",
     clearFilter: "Clear filter",
     searchValues: "Search values…",
     blanks: "(Blanks)",
     noRowsFilter: "No rows match the filter.",
     noRowsYet: "No rows yet — add one with the toolbar or right-click.",
-    noColsYet: "{{ t('noColsYet') }}",
+    noColsYet: "Add a column with the toolbar (+) or right-click to start.",
     condGreater: "greater than",
     condGe: "≥",
     condLess: "less than",
@@ -637,6 +672,10 @@ const I18N = {
     pageRange: "Rows {from}–{to} of {total}",
     pageLabel: "{page} / {count}",
     loading: "Loading…",
+    previewTitle: "Full text",
+    previewRead: "Read full text",
+    previewStats: "{lines} lines · {chars} characters",
+    previewCopied: "Copied",
     errTitle: "Formula error",
     errFormula: "Formula",
     errDiv: "Division by zero — check the denominator.",
@@ -732,6 +771,10 @@ const I18N = {
     pageRange: "Lignes {from}–{to} sur {total}",
     pageLabel: "{page} / {count}",
     loading: "Chargement…",
+    previewTitle: "Texte complet",
+    previewRead: "Lire le texte complet",
+    previewStats: "{lines} lignes · {chars} caractères",
+    previewCopied: "Copié",
     errTitle: "Erreur de formule",
     errFormula: "Formule",
     errDiv: "Division par zéro — vérifiez le dénominateur.",
@@ -1307,6 +1350,11 @@ const cellTitle = (row: number, column: string): string | undefined => {
     const list = attachmentsOf(v)
     return list.length ? list.map((att) => attachmentTitle(att)).join("\n") : undefined
   }
+  // Texte multi-lignes : l'infobulle native donne tout le contenu (la cellule, elle, est repliée)
+  if (col?.type === "textarea") {
+    const text = cellText(row, column)
+    return text === "" ? undefined : text
+  }
   return undefined
 }
 
@@ -1342,6 +1390,13 @@ const cellClasses = (row: number, column: string) => {
     col?.type === "integer" && "q-spreadsheet__cell--number",
     col?.cellClass?.(v, state.value[row] ?? {}),
     isErrorCell(row, column) && "q-spreadsheet__cell--error",
+    // Code généré (`type: "random"`) : monospace pour aligner les caractères
+    col?.type === "random" && "q-spreadsheet__cell--random",
+    // Texte multi-lignes : replié sur une ligne ; cliquable en lecture seule → dialogue
+    col?.type === "textarea" && "q-spreadsheet__cell--textarea",
+    col?.type === "textarea" &&
+      isCellLocked(row, column) &&
+      "q-spreadsheet__cell--textarea-preview",
     inSelection(row, column) && !isActive(row, column) && "q-spreadsheet__cell--in-range",
     isActive(row, column) && "q-spreadsheet__cell--active",
     editing.value?.row === row && editing.value?.column === column && "q-spreadsheet__cell--editing",
@@ -1387,11 +1442,24 @@ const editingIsMulti = computed(() => {
   const col = editing.value ? colOf(editing.value.column) : undefined
   return col?.type === "multiselect"
 })
+/** Colonne `textarea` (texte multi-lignes) en cours d'édition */
+const editingIsTextarea = computed(() => {
+  const col = editing.value ? colOf(editing.value.column) : undefined
+  return col?.type === "textarea"
+})
+/** L'éditeur est un `<textarea>` : formule **ou** colonne `textarea` */
+const editingIsArea = computed(() => editingIsFormula.value || editingIsTextarea.value)
 /** L'une ou l'autre des colonnes à choix : panneau d'options, flèches, recherche */
 const editingIsChoice = computed(() => editingIsSelect.value || editingIsMulti.value)
 const draftLines = computed(() =>
   Math.min(5, Math.max(1, String(draft.value ?? "").split("\n").length)),
 )
+/** Lignes de l'éditeur : le contenu et `column.textarea.rows` pilotent la hauteur */
+const editorRows = computed(() => {
+  if (!editingIsTextarea.value) return draftLines.value
+  const col = editing.value ? colOf(editing.value.column) : undefined
+  return textareaRows(col?.textarea?.rows, draft.value)
+})
 
 const editorInputType = computed(() => {
   const col = editing.value ? colOf(editing.value.column) : undefined
@@ -1421,6 +1489,8 @@ const editorInputMode = computed(() => {
   const col = editing.value ? colOf(editing.value.column) : undefined
   if (col?.type === "number") return "decimal"
   if (col?.type === "integer") return "numeric"
+  // `random` en chiffres : clavier numérique (la valeur reste une **chaîne** : zéros de tête)
+  if (col?.type === "random" && (col.random?.charset ?? "alphanumeric") === "number") return "numeric"
   return undefined
 })
 
@@ -1469,11 +1539,14 @@ const positionEditor = () => {
   const tr = td.getBoundingClientRect()
   const left = tr.left - sc.left + scrollEl.value.scrollLeft
   const top = tr.top - sc.top + scrollEl.value.scrollTop
-  // Une formule élargit l'éditeur (monospace ≈ 7.6px/car), sans dépasser le bord droit
+  // Une formule élargit l'éditeur (monospace ≈ 7.6px/car), sans dépasser le bord droit ;
+  // un `textarea` s'ouvre plus large que la cellule (min 280px) pour écrire confortablement.
   const maxW = sc.width - (tr.left - sc.left) - 4
   const ideal = editingIsFormula.value
     ? Math.min(480, Math.max(220, String(draft.value ?? "").length * 7.6 + 30))
-    : tr.width
+    : editingIsTextarea.value
+      ? Math.min(480, Math.max(tr.width, 280))
+      : tr.width
   const width = Math.min(maxW, Math.max(tr.width, ideal))
   editorStyle.value = {
     left: left + "px",
@@ -1482,17 +1555,17 @@ const positionEditor = () => {
     minHeight: tr.height + "px",
   }
   nextTick(() => {
-    const el = editingIsFormula.value ? editAreaEl.value : editInputEl.value
+    const el = editingIsArea.value ? editAreaEl.value : editInputEl.value
     el?.focus({ preventScroll: true })
     if (!editingIsChoice.value) el?.select()
   })
 }
 
 // Quand le draft devient une formule (=…), l'éditeur input → textarea : refocus
-watch(editingIsFormula, () => {
+watch(editingIsArea, () => {
   if (!editing.value) return
   nextTick(() => {
-    const el = editingIsFormula.value ? editAreaEl.value : editInputEl.value
+    const el = editingIsArea.value ? editAreaEl.value : editInputEl.value
     el?.focus({ preventScroll: true })
   })
 })
@@ -1916,10 +1989,54 @@ const redo = () => {
 }
 
 // ─── Lignes & colonnes ───
+/**
+ * Valeur d'une colonne `random`, **unique** parmi les valeurs de la colonne (et du lot en cours
+ * via `extra`). `index` = position de la ligne **dans le document** (pagination comprise) : elle
+ * pilote le compteur `increment` (`REG-001`, `REG-002`…). `skipRows` exclut les lignes en cours de
+ * regénération — leur ancienne valeur ne doit pas décaler le compteur.
+ */
+const randomForColumn = (
+  col: QSpreadsheetColumn,
+  index: number,
+  extra?: Set<string>,
+  skipRows?: Set<number>,
+): string => {
+  const used = new Set<string>()
+  const values: string[] = []
+  state.value.forEach((rowData, r) => {
+    if (skipRows?.has(r)) return
+    const v = rowData?.[col.name]
+    if (isBlankValue(v)) return
+    used.add(String(v))
+    values.push(String(v))
+  })
+  if (extra) {
+    for (const v of extra) {
+      used.add(v)
+      values.push(v)
+    }
+  }
+  const options = col.random ?? {}
+  const value = randomValueUniqueFor(
+    options,
+    index,
+    usedIncrements(values, options),
+    (v) => used.has(v),
+  )
+  extra?.add(value)
+  return value
+}
+
 const blankRow = (at = state.value.length): Record<string, any> => {
   // `_key` posée dès la création : la ligne est identifiable sans attendre un emit
   const row: Record<string, any> = { [ROW_KEY]: newRowKey() }
-  for (const col of cols.value) row[col.name] = col.type === "boolean" ? false : ""
+  for (const col of cols.value) {
+    if (col.type === "boolean") row[col.name] = false
+    // Colonne `random` : la valeur est **tirée à la naissance de la ligne** (le compteur
+    // `increment` suit la position de la ligne dans le document, pagination comprise)
+    else if (col.type === "random") row[col.name] = randomForColumn(col, rowOffset.value + at)
+    else row[col.name] = ""
+  }
   // Une ligne neuve naît préremplie par les zones `prefill` qui la visent.
   // `rowCount` compte la ligne en cours de création (le document l'aura).
   Object.assign(
@@ -1930,6 +2047,59 @@ const blankRow = (at = state.value.length): Record<string, any> => {
     }),
   )
   return row
+}
+
+/**
+ * (Re)génère les valeurs des cellules `random` :
+ * - `generateRandom(r, "col")` → une cellule ;
+ * - `generateRandom(undefined, "col")` → la colonne de la sélection ;
+ * - `generateRandom()` → toutes les colonnes `random` de la sélection.
+ * Les cellules verrouillées sont ignorées ; une entrée d'historique est posée.
+ */
+const generateRandom = (row?: number, column?: string): void => {
+  if (props.readonly || props.disable) return
+  const rect = selRect.value
+  const targets: { r: number; name: string }[] = []
+  if (row !== undefined && column) {
+    targets.push({ r: row, name: column })
+  } else if (column && rect) {
+    for (let r = rect.r0; r <= rect.r1; r++) targets.push({ r, name: column })
+  } else if (rect) {
+    for (let r = rect.r0; r <= rect.r1; r++) {
+      for (let c = rect.c0; c <= rect.c1; c++) targets.push({ r, name: colNameAt(c) })
+    }
+  }
+  const valid = targets.filter(
+    ({ r, name }) => !!state.value[r] && colOf(name)?.type === "random" && !isCellLocked(r, name),
+  )
+  if (!valid.length) return
+  pushHistory()
+  // Un seul `Set` par colonne pour éviter les doublons **du lot** en cours ; les lignes
+  // regénérées sont exclues du calcul des numéros déjà pris (compteur incrémental).
+  const seen = new Map<string, Set<string>>()
+  const skip = new Map<string, Set<number>>()
+  for (const { r, name } of valid) {
+    let s = skip.get(name)
+    if (!s) {
+      s = new Set<number>()
+      skip.set(name, s)
+    }
+    s.add(r)
+  }
+  for (const { r, name } of valid) {
+    const col = colOf(name)!
+    let extra = seen.get(name)
+    if (!extra) {
+      extra = new Set<string>()
+      seen.set(name, extra)
+    }
+    setCellValue(
+      r,
+      name,
+      state.value[r]?.[name],
+      randomForColumn(col, rowOffset.value + r, extra, skip.get(name)),
+    )
+  }
 }
 
 /**
@@ -2425,8 +2595,8 @@ const onKeydown = (e: KeyboardEvent) => {
 
 // ─── Clavier de l'éditeur ───
 const onEditKeydown = (e: KeyboardEvent) => {
-  // Dans une formule, Shift+Enter insère un retour ligne (textarea multi-lignes)
-  if (editingIsFormula.value && e.key === "Enter" && e.shiftKey) return
+  // Dans une formule ou un `textarea`, Shift+Enter insère un retour ligne (textarea multi-lignes)
+  if (editingIsArea.value && e.key === "Enter" && e.shiftKey) return
   // Autocomplétion de fonction ouverte : Tab / flèches / Échap la pilotent
   if (fxOpen.value) {
     if (e.key === "Tab") {
@@ -3454,6 +3624,83 @@ const closeError = () => {
   errPop.value = null
 }
 
+// ════════ Lecture du texte complet d'une cellule `textarea` ════════
+// La cellule repliée tient sur **une** ligne (« … ») : en lecture seule
+// (`readonly`, `editable: false`, `cellReadonly`, `lockedRanges`), un clic ouvre le contenu
+// entier dans une modale — qui se ferme aussi avec le bouton retour Android (via QDialog).
+const preview = ref<{ row: number; column: string } | null>(null)
+// Visibilité **séparée** des données : le contenu reste pendant l'animation de fermeture
+const previewVisible = ref(false)
+const previewCopied = ref(false)
+let previewCopyTimer: ReturnType<typeof setTimeout> | undefined
+
+const closePreview = () => {
+  previewVisible.value = false
+  previewCopied.value = false
+}
+
+/** Modale ouverte (`v-model` de QDialog) */
+const previewOpen = computed({
+  get: () => previewVisible.value,
+  set: (v: boolean) => {
+    if (!v) closePreview()
+  },
+})
+
+/** Contenu (et compteurs) de la cellule en cours de lecture */
+const previewInfo = computed(() => {
+  const p = preview.value
+  if (!p) return null
+  const col = colOf(p.column)
+  const text = cellText(p.row, p.column)
+  return {
+    text,
+    title: col?.label || col?.name || "",
+    ref: cellRefOf(p.row, p.column),
+    stats: textareaStats(text),
+  }
+})
+
+const openPreview = (row: number, column: string) => {
+  if (colOf(column)?.type !== "textarea") return
+  if (cellText(row, column) === "") return
+  closeError()
+  closePops()
+  previewCopied.value = false
+  preview.value = { row, column }
+  previewVisible.value = true
+}
+
+const copyPreview = async () => {
+  const text = previewInfo.value?.text ?? ""
+  if (!text || typeof navigator === "undefined" || !navigator.clipboard?.writeText) return
+  try {
+    await navigator.clipboard.writeText(text)
+    previewCopied.value = true
+    if (previewCopyTimer) clearTimeout(previewCopyTimer)
+    previewCopyTimer = setTimeout(() => {
+      previewCopied.value = false
+    }, 1600)
+  } catch {
+    // Presse-papiers refusé (permissions, contexte non sécurisé) : rien à faire
+  }
+}
+
+/**
+ * Clic sur une cellule : erreur de formule → panneau d'explication ; `textarea` en lecture
+ * seule → dialogue de lecture du texte complet. Le 2e clic d'un double-clic est ignoré
+ * (il déclenche l'**édition**) ; la sélection, elle, est déjà faite par `pointerdown`.
+ */
+const onCellClick = (row: number, col: QSpreadsheetColumn, e: MouseEvent) => {
+  if (e.detail > 1) return
+  if (formulaErrorAt(row, col.name)) {
+    openError(row, col.name, e)
+    return
+  }
+  closeError()
+  if (col.type === "textarea" && isCellLocked(row, col.name)) openPreview(row, col.name)
+}
+
 // ─── Événement `error` : une erreur de formule = un événement ───
 /** Erreurs de la page courante (calcul pur : `collectFormulaErrors`). */
 const formulaErrors = computed(() =>
@@ -3553,6 +3800,12 @@ const doPaste = async () => {
 const doClearCells = () => {
   clearSelection()
   closeCtx()
+}
+/** Menu contextuel : lire le texte complet d'une cellule `textarea` (même en écriture) */
+const doPreviewText = () => {
+  const s = sel.value
+  closeCtx()
+  if (s) openPreview(s.row, s.column)
 }
 const activeColName = computed(() => sel.value?.column ?? colNameAt(0))
 const doSortBy = (desc = false) => {
@@ -4032,6 +4285,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("pointerdown", onDocPointerDown, true)
   window.removeEventListener("resize", onResize)
   clearTimeout(layoutTimer)
+  if (previewCopyTimer) clearTimeout(previewCopyTimer)
   endResize()
   endRowResize()
 })
@@ -4821,6 +5075,8 @@ const rowContentHeight = (r: number): number => {
   for (let c = 0; c < cols.value.length; c++) {
     const col = cols.value[c]!
     if (isColHiddenName(col.name)) continue
+    // `textarea` : jamais rendu sur plusieurs lignes (aperçu replié), donc pas de hauteur auto
+    if (col.type === "textarea") continue
     if (!isWrappedAt(r, col.name)) continue
     const raw = state.value[r]?.[col.name]
     if (raw === null || raw === undefined) continue
@@ -4835,7 +5091,13 @@ const rowContentHeight = (r: number): number => {
 }
 const rowDisplayH = (r: number) => Math.max(rowH(r), rowContentHeight(r))
 const cellTextWrapClass = (r: number, name: string) =>
-  isWrappedAt(r, name) ? "q-spreadsheet__cell-text--wrap" : undefined
+  // `textarea` : toujours replié sur **une** ligne (« … ») — le texte complet s'ouvre en
+  // lecture seule (clic → dialogue) ou dans l'éditeur (double-clic) en écriture.
+  colOf(name)?.type === "textarea"
+    ? undefined
+    : isWrappedAt(r, name)
+      ? "q-spreadsheet__cell-text--wrap"
+      : undefined
 
 const hideSelectedRows = () => {
   const rect = selRect.value
@@ -5447,6 +5709,8 @@ defineExpose({
   getFormulaErrors,
   /** Applique les formules de colonne aux cellules vides (cf. `auto-formula`) */
   applyAutoFormula,
+  /** (Re)génère les cellules `random` : une cellule, la colonne sélectionnée ou la sélection */
+  generateRandom,
   /** Mise en forme & disposition de la feuille (à persister : `@layout-change`) */
   getLayout,
   /** Rejoue une mise en forme persistée (partielle acceptée) */
@@ -5931,7 +6195,7 @@ defineExpose({
               tabindex="-1"
               @pointerdown="onCellPointerDown(ri, col.name, $event)"
               @pointerenter="onCellPointerEnter(ri, col.name)"
-              @click="openError(ri, col.name, $event)"
+              @click="onCellClick(ri, col, $event)"
               @dblclick="startEdit(ri, col.name)"
               @contextmenu="onCellContext(ri, col.name, $event)"
             >
@@ -6089,16 +6353,18 @@ defineExpose({
           'q-spreadsheet__editor--select': editingIsChoice,
           'q-spreadsheet__editor--multi': editingIsMulti,
           'q-spreadsheet__editor--formula': editingIsFormula,
+          'q-spreadsheet__editor--textarea': editingIsTextarea,
         }"
         :style="editorStyle"
         @mousedown.stop
       >
         <textarea
-          v-if="editingIsFormula"
+          v-if="editingIsArea"
           ref="editAreaEl"
           v-model="draft"
           class="q-spreadsheet__editor-input q-spreadsheet__editor-area"
-          :rows="draftLines"
+          :class="{ 'q-spreadsheet__editor-area--text': editingIsTextarea }"
+          :rows="editorRows"
           spellcheck="false"
           @input="syncEditCaret"
           @keyup="syncEditCaret"
@@ -6319,6 +6585,14 @@ defineExpose({
         </button>
         <button type="button" class="q-spreadsheet__mi" :disabled="!sel" @click="doCopy">
           <Icon :icon="icons.copy" aria-hidden="true" /> {{ t('copy') }}
+        </button>
+        <button
+          v-if="sel && colOf(sel.column)?.type === 'textarea'"
+          type="button"
+          class="q-spreadsheet__mi"
+          @click="doPreviewText"
+        >
+          <Icon :icon="icons.eye" aria-hidden="true" /> {{ t('previewRead') }}
         </button>
         <button type="button" class="q-spreadsheet__mi" :disabled="!canEdit" @click="doPaste">
           <Icon :icon="icons.clipboardPaste" aria-hidden="true" /> {{ t('paste') }}
@@ -6549,5 +6823,46 @@ defineExpose({
         </button>
       </div>
     </Teleport>
+
+    <!-- ═══════ Lecture du texte complet d'une cellule `textarea` ═══════
+         La cellule repliée tient sur une ligne : en lecture seule, le clic ouvre tout le
+         contenu ici. QDialog apporte le focus, Échap, le verrou de scroll et la fermeture
+         par le bouton retour Android. -->
+    <QDialog v-model="previewOpen" content-class="q-spreadsheet__preview-dialog">
+      <div v-if="previewInfo" class="q-spreadsheet__preview">
+        <div class="q-spreadsheet__preview-head">
+          <div class="q-spreadsheet__preview-titles">
+            <span class="q-spreadsheet__preview-title">{{ previewInfo.title }}</span>
+            <span class="q-spreadsheet__preview-meta">
+              {{ previewInfo.ref }} ·
+              {{ fmt('previewStats', { lines: previewInfo.stats.lines, chars: previewInfo.stats.chars }) }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="q-spreadsheet__preview-x"
+            :aria-label="t('close')"
+            :title="t('close')"
+            @click="closePreview"
+          >
+            <Icon :icon="icons.x" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="q-spreadsheet__preview-body" tabindex="0">{{ previewInfo.text }}</div>
+        <div class="q-spreadsheet__preview-foot">
+          <button type="button" class="q-spreadsheet__preview-btn" @click="copyPreview">
+            <Icon :icon="previewCopied ? icons.check : icons.copy" aria-hidden="true" />
+            {{ previewCopied ? t('previewCopied') : t('copy') }}
+          </button>
+          <button
+            type="button"
+            class="q-spreadsheet__preview-btn q-spreadsheet__preview-btn--primary"
+            @click="closePreview"
+          >
+            {{ t('close') }}
+          </button>
+        </div>
+      </div>
+    </QDialog>
   </div>
 </template>

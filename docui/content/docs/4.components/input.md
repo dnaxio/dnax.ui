@@ -141,6 +141,35 @@ const denseVal = ref("")
 ```
 ::
 
+### Label inside (floating)
+
+`label-inside` moves the label **into** the control — a Material-style floating label:
+centered while the field is empty and idle, then raised on focus or as soon as a value
+exists — onto the border (`outlined`, with a notch), at the top of the filled background,
+or above the text when `borderless`. The label doubles as the placeholder until it floats.
+
+::prose-show-case
+:dnax-demo-input{demo="labelInside"}
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const name = ref("Hello World")
+const fullName = ref("Ada Lovelace")
+const email = ref("")
+</script>
+
+<template>
+  <q-input v-model="name" label="Required *" label-inside outlined />
+  <q-input v-model="fullName" label="Full name" label-inside filled />
+  <q-input v-model="email" label="Email" label-inside dense type="email" />
+</template>
+```
+::
+
 ## Clearable & counter
 
 ::prose-show-case

@@ -102,6 +102,25 @@ const transport = ref("car")
 ```
 ::
 
+## Radius
+
+A radio is a **circle** natively: leave `radius` unset (or `true`) and it stays round. A scale
+(`none` → square, `xs` … `lg`) follows the same `componentProps` fallback as the other controls
+(`componentProps.QRadio.radius`, then `componentProps.default.radius`):
+
+```vue
+<q-config-provider :theme="{ componentProps: { default: { radius: 'sm' } } }">
+  <q-radio v-model="pick" val="a" label="Follows the theme radius" />
+</q-config-provider>
+
+<q-radio v-model="pick" val="b" radius="md" label="Rounded square" />
+<q-radio v-model="pick" val="c" radius="true" label="Always a circle" />
+```
+
+With a **global** `componentProps.default.radius`, radios follow it too — set
+`componentProps: { QRadio: { radius: true } }` to keep them circular while the rest of the UI is
+rounded.
+
 ## API
 
 :dnax-api{name="QRadio"}

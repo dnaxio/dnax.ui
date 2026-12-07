@@ -414,6 +414,7 @@ html.dark body {
 }
 
 /* Textes de champ en dark : label, hint, placeholders (blanc translucide) */
+.dark .q-field__label,
 .dark .q-field__label-stack,
 .dark .q-field__hint {
   color: rgb(255 255 255 / 0.65);
@@ -2282,10 +2283,69 @@ html.dark body {
   white-space: nowrap;
 }
 
-.q-input.q-field--float .q-field__label {
-  top: 6px;
+/* ─── Label DANS le champ (`label-inside`) — placeholder flottant ─── */
+/* Le label est rendu dans `.q-field__control` : centré tant que le champ est vide et
+   inactif, remonté sur la bordure (encoche) ou en haut du fond dès le focus / une valeur. */
+.q-field--label-inside {
+  /* Fond de l'encoche : celui du champ (variante bordée, fond opaque), sinon la page
+     (outlined = contrôle transparent). Surchargable : `--q-field-notch-bg: var(--card)`. */
+  --q-field-notch-bg: var(--q-field-bg, #fff);
+}
+.q-field--label-inside.q-field--outlined {
+  --q-field-notch-bg: var(--q-field-bg, var(--background, #fff));
+}
+.dark .q-field--label-inside {
+  --q-field-notch-bg: var(--q-field-bg, var(--muted));
+}
+.dark .q-field--label-inside.q-field--outlined {
+  --q-field-notch-bg: var(--q-field-bg, var(--background));
+}
+.q-field--label-inside .q-field__control {
+  /* Place pour le label remonté + la valeur */
+  min-height: 48px;
+}
+.q-field--label-inside.q-field--dense .q-field__control {
+  min-height: 40px;
+}
+.q-field--label-inside .q-field__label {
+  z-index: 1;
+}
+/* Remonté sur une bordure (outlined / variante par défaut) : le label coupe la bordure */
+.q-field--label-inside.q-field--float:not(.q-field--filled):not(.q-field--borderless) .q-field__label {
+  top: 0;
+  transform: translateY(-50%);
+  padding: 0 4px;
+  margin-left: -4px;
   font-size: 11px;
-  color: rgb(0 0 0 / 0.5);
+  background: var(--q-field-notch-bg);
+  border-radius: 3px;
+}
+/* Filled : label en haut du fond, valeur en bas */
+.q-field--label-inside.q-field--filled .q-field__control {
+  min-height: 52px;
+  padding-top: 16px;
+}
+.q-field--label-inside.q-field--dense.q-field--filled .q-field__control {
+  min-height: 44px;
+  padding-top: 12px;
+}
+.q-field--label-inside.q-field--float.q-field--filled .q-field__label {
+  top: 6px;
+  transform: none;
+  font-size: 11px;
+}
+/* Borderless : aucune bordure à couper → le label remonte au-dessus du texte */
+.q-field--label-inside.q-field--float.q-field--borderless .q-field__label {
+  top: 0;
+  transform: translateY(-50%);
+  font-size: 11px;
+}
+/* Le label suit l'état du champ */
+.q-field--label-inside .q-field__control:focus-within .q-field__label {
+  color: var(--primary);
+}
+.q-field--label-inside.q-field--error .q-field__control .q-field__label {
+  color: var(--negative);
 }
 
 .q-field__label-stack {
@@ -3650,9 +3710,9 @@ html.dark body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
-  min-height: 48px;
-  padding: 4px 16px;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 16px;
   border-top: 1px solid var(--q-table-border);
   font-size: 13px;
 }
@@ -3673,36 +3733,80 @@ html.dark body {
 }
 
 .q-table__rows-select {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  white-space: nowrap;
 }
 
 .q-table--dark .q-table__rows-select {
   color: rgb(255 255 255 / 0.6);
 }
 
-/* Sélecteur « lignes par page » : QSelect compact — le footer n'a pas de place
-   pour la ligne d'aide (hint/error) ni pour la hauteur de champ standard. */
-.q-table__rows-field {
-  width: 72px;
-  flex: 0 0 auto;
+/* Sélecteur « lignes par page » : **natif** stylé — compact, aligné, et sans la rangée
+   d'aide d'un QSelect qui rendait le footer plus haut que la pagination. */
+.q-table__rows-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
 }
 
-.q-table__rows-field .q-field__control {
-  min-height: 28px;
-  padding: 0 8px;
+.q-table__rows-native {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 30px;
+  min-width: 62px;
+  /* place pour le chevron à droite */
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--q-table-border);
+  border-radius: var(--q-radius);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.q-table__rows-field .q-field__bottom {
-  display: none;
+.q-table__rows-native:hover {
+  border-color: rgb(0 0 0 / 0.3);
 }
 
-.q-table--dark .q-table__rows-field .q-field__control {
+.q-table__rows-native:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.q-table__rows-chevron {
+  position: absolute;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+/* Liste native : surface de carte (lisible en sombre sur Windows/Android) */
+.q-table__rows-native option {
+  background-color: var(--card, #fff);
+  color: var(--foreground, #1d1d1d);
+}
+
+.q-table--dark .q-table__rows-native {
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+.q-table--dark .q-table__rows-native:hover {
+  border-color: rgb(255 255 255 / 0.35);
+}
+
+.q-table--dark .q-table__rows-native option {
   background-color: #1d1d1d;
-  border-color: var(--q-table-border);
   color: #fff;
 }
 
@@ -10262,12 +10366,149 @@ a.q-breadcrumbs__el:hover {
   resize: none;
 }
 
+/* ─── Éditeur `textarea` (texte multi-lignes) ─── */
+.q-spreadsheet__editor--textarea {
+  align-items: stretch;
+}
+.q-spreadsheet__editor-area--text {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.4;
+}
+/* Cellule `textarea` en lecture seule : le clic ouvre le texte complet */
+.q-spreadsheet__cell--textarea-preview {
+  cursor: zoom-in;
+}
+
 /* ─── Erreurs de formule ─── */
+/* Une cellule en erreur est cliquable : le clic ouvre le panneau d'explication */
 .q-spreadsheet__cell--error {
   color: #c62828;
   font-weight: 600;
   /* Cliquable : ouvre le panneau d'explication de l'erreur */
   cursor: help;
+}
+/* Code généré (colonne `random`) : monospace, pour lire/aligner les caractères */
+.q-spreadsheet__cell--random {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+  letter-spacing: 0.02em;
+}
+
+/* ─── Lecture du texte complet (cellule `textarea`, modale QDialog) ─── */
+.q-spreadsheet__preview-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(80vh, 720px);
+}
+.q-spreadsheet__preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+}
+.q-spreadsheet__preview-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--border, rgb(0 0 0 / 0.1));
+}
+.q-spreadsheet__preview-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.q-spreadsheet__preview-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 650;
+}
+.q-spreadsheet__preview-meta {
+  font-size: 11.5px;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.55));
+}
+.q-spreadsheet__preview-x {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  font-size: 16px;
+  cursor: pointer;
+}
+.q-spreadsheet__preview-x:hover {
+  background: rgb(0 0 0 / 0.06);
+  color: var(--foreground, #1d1d1d);
+}
+.q-spreadsheet__preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  /* Les retours à la ligne du `textarea` sont rendus tels quels */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.q-spreadsheet__preview-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border, rgb(0 0 0 / 0.1));
+}
+.q-spreadsheet__preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.14));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.q-spreadsheet__preview-btn:hover {
+  background: rgb(0 0 0 / 0.05);
+}
+.q-spreadsheet__preview-btn--primary {
+  border-color: transparent;
+  background: var(--primary, #1976d2);
+  color: #fff;
+}
+.q-spreadsheet__preview-btn--primary:hover {
+  filter: brightness(1.06);
+}
+.dark .q-spreadsheet__preview-head,
+.q-spreadsheet--dark .q-spreadsheet__preview-head,
+.dark .q-spreadsheet__preview-foot,
+.q-spreadsheet--dark .q-spreadsheet__preview-foot {
+  border-color: rgb(255 255 255 / 0.12);
+}
+.dark .q-spreadsheet__preview-x:hover,
+.q-spreadsheet--dark .q-spreadsheet__preview-x:hover,
+.dark .q-spreadsheet__preview-btn:hover,
+.q-spreadsheet--dark .q-spreadsheet__preview-btn:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.dark .q-spreadsheet__preview-btn,
+.q-spreadsheet--dark .q-spreadsheet__preview-btn {
+  border-color: rgb(255 255 255 / 0.16);
 }
 .q-spreadsheet--dark .q-spreadsheet__cell--error,
 .dark .q-spreadsheet__cell--error {

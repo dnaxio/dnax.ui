@@ -35,7 +35,6 @@ import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
 import { radiusStyleNative, useRadius } from "../lib/useComponentProps"
 import type { RadiusProp } from "../lib/useComponentProps"
-import QSelect from "./QSelect.vue"
 
 interface Props {
   /** Lignes de données */
@@ -166,12 +165,8 @@ const rowsPerPage = computed({
   set: (v) => setPagination({ page: 1, rowsPerPage: v }),
 })
 
-/** Libellé d'une option « lignes par page » (0 = tout afficher).
- *  Reçoit l'option normalisée par QSelect (`{ value, label }`) ou la valeur brute. */
-const rowsPerPageOptionLabel = (opt: any): string => {
-  const value = opt !== null && typeof opt === "object" ? opt.value : opt
-  return value === 0 ? "All" : String(value)
-}
+/** Libellé d'une option « lignes par page » (0 = tout afficher). */
+const rowsPerPageOptionLabel = (value: number): string => (value === 0 ? "All" : String(value))
 const sortBy = computed(() => pagination.value.sortBy)
 const descending = computed(() => pagination.value.descending)
 
@@ -418,10 +413,12 @@ const colspan = computed(
 
 const rangeLabel = computed(() => {
   const total = sortedRows.value.length
-  if (rowsPerPage.value === 0 || total === 0) return `1-${total} of ${total}`
-  const first = (page.value - 1) * rowsPerPage.value + 1
+  if (total === 0) return "0 of 0"
+  // « 0 » = tout afficher (pas de découpage) — tiret demi-cadratin pour la typo
+  if (rowsPerPage.value === 0) return `1–${total} of ${total}`
+  const first = Math.min(total, (page.value - 1) * rowsPerPage.value + 1)
   const last = Math.min(page.value * rowsPerPage.value, total)
-  return `${first}-${last} of ${total}`
+  return `${first}–${last} of ${total}`
 })
 
 const tableClasses = computed(() =>
@@ -737,18 +734,21 @@ const virtual = computed(() => {
       <slot name="bottom" />
       <div class="q-table__pagination">
         <span class="q-table__range">{{ rangeLabel }}</span>
-        <div class="q-table__rows-select">
-          <span>Rows per page</span>
-          <q-select
-            v-model="rowsPerPage"
-            class="q-table__rows-field"
-            :options="rowsPerPageOptions"
-            :option-label="rowsPerPageOptionLabel"
-            emit-value
-            dense
-            aria-label="Rows per page"
-          />
-        </div>
+        <label class="q-table__rows-select">
+          <span class="q-table__rows-label">Rows per page</span>
+          <span class="q-table__rows-control">
+            <select
+              v-model.number="rowsPerPage"
+              class="q-table__rows-native"
+              aria-label="Rows per page"
+            >
+              <option v-for="opt in rowsPerPageOptions" :key="opt" :value="opt">
+                {{ rowsPerPageOptionLabel(opt) }}
+              </option>
+            </select>
+            <Icon :icon="icons.chevronDown" class="q-table__rows-chevron" aria-hidden="true" />
+          </span>
+        </label>
         <div class="q-table__page-nav">
           <button
             type="button"

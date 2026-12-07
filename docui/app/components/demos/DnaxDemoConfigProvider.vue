@@ -12,6 +12,7 @@ defineProps<{
 const mode = ref<"light" | "dark">("light")
 const radiusDemo = ref<"none" | "sm" | "md" | "lg">("md")
 const primaryColor = ref("#1976d2")
+const agree = ref(true)
 const modes: ("light" | "dark")[] = ["light", "dark"]
 const colorOptions = ["#1976d2", "#e91e63", "#10b981", "#f59e0b", "#8b5cf6", "#0f172a"]
 const RADII: { label: string; value: "none" | "sm" | "md" | "lg" }[] = [
@@ -100,6 +101,7 @@ const fieldBgPresets = [
       <div class="demo-stage demo-stage--theme">
         <q-btn unelevated no-caps color="primary" label="Button" />
         <q-input label="Field" outlined dense placeholder="Type here…" />
+        <q-checkbox v-model="agree" label="Checkbox" />
         <q-chip icon="lucide:zap" label="Chip" color="secondary" outline removable />
       </div>
     </q-config-provider>

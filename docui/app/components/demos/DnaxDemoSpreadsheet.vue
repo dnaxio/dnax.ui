@@ -21,6 +21,8 @@ const props = defineProps<{
     | "errors"
     | "autocalc"
     | "persist"
+    | "random"
+    | "textarea"
     | "power"
     | "filter"
     | "freeze"
@@ -614,6 +616,67 @@ const autoCalcRows = ref([
   { item: "", qty: null, unit_price: null, total: "" },
 ])
 
+// — Random demo : colonnes `type: "random"` (préfixe, charset, longueur) —
+const randomColumns = [
+  {
+    name: "reg",
+    label: "Reg. no",
+    type: "random" as const,
+    width: 130,
+    // Séquence pure : compteur = position de la ligne dans le document, zéros à gauche
+    random: { length: 0, prefix: "REG-", increment: { pad: 3 } },
+  },
+  {
+    name: "ref",
+    label: "Reference",
+    type: "random" as const,
+    width: 150,
+    random: { prefix: "SO-", length: 6, charset: "alphanumeric" as const },
+  },
+  { name: "client", label: "Client", width: 150 },
+  {
+    name: "ticket",
+    label: "Ticket",
+    type: "random" as const,
+    width: 130,
+    random: { charset: "number" as const, length: 8 },
+  },
+]
+const randomRows = ref([
+  { reg: "REG-001", ref: "SO-K3M9QZ", client: "Acme", ticket: "00451278" },
+  { reg: "REG-002", ref: "SO-8P2WDA", client: "Globex", ticket: "00918233" },
+])
+const randomGrid = useTemplateRef<{
+  addRow: (at?: number) => void
+  generateRandom: (row?: number, column?: string) => void
+}>("randomGrid")
+
+// — Textarea demo : notes multi-lignes (repliées sur une ligne + dialogue de lecture) —
+const noteColumns = [
+  { name: "subject", label: "Subject", width: 150 },
+  {
+    name: "note",
+    label: "Note",
+    type: "textarea" as const,
+    width: 280,
+    textarea: { rows: 3 },
+  },
+  // Lecture seule : le clic ouvre le texte complet dans une modale
+  { name: "terms", label: "Terms (read-only)", type: "textarea" as const, width: 260, editable: false },
+]
+const noteRows = ref([
+  {
+    subject: "Kickoff",
+    note: "Remember to confirm the venue.\nShift+Enter adds a line, Enter validates.\nEverything collapses back to one line with an ellipsis once the cell loses focus.",
+    terms: "Payment is due within 30 days.\nLate fees apply after that.\nThis note is read-only: click it to open the full text.",
+  },
+  {
+    subject: "Follow-up",
+    note: "Short note.",
+    terms: "Second read-only note — double-click still won't edit it.",
+  },
+])
+
 // — Persist demo : `layout-change` + `getLayout()`/`applyLayout()` (localStorage) + colonne teintée —
 const persistColumns = [
   { name: "task", label: "Task", width: 190 },
@@ -1062,6 +1125,45 @@ onMounted(() => {
       <em>Cherries</em> row, or fill the last row — the <strong>Total</strong> cell receives the
       column formula (<code>=qty*unit_price</code>) and computes as soon as its references are
       set.
+    </p>
+  </div>
+
+  <div v-else-if="demo === 'random'">
+    <q-spreadsheet
+      ref="randomGrid"
+      v-model:rows="randomRows"
+      :columns="randomColumns"
+      height="200px"
+      bordered
+    />
+    <div class="demo-tools">
+      <button class="demo-btn" type="button" @click="randomGrid?.addRow()">
+        new row (+ generated)
+      </button>
+      <button class="demo-btn" type="button" @click="randomGrid?.generateRandom()">
+        regenerate selection
+      </button>
+    </div>
+    <p class="demo-p demo-log">
+      <code>reg</code> is a <strong>pure sequence</strong> (<code>length: 0</code> + <code>increment.pad: 3</code>):
+      <code>REG-001</code>, <code>REG-002</code>… a new row gets the next number. <code>ref</code>
+      (prefix <code>SO-</code> + 6 chars) and <code>ticket</code> (8 digits) are drawn when a row is
+      created — click <strong>new row</strong>. Unique per column; <strong>regenerate</strong>
+      re-draws the selected cells.
+    </p>
+  </div>
+
+  <div v-else-if="demo === 'textarea'">
+    <q-spreadsheet
+      v-model:rows="noteRows"
+      :columns="noteColumns"
+      height="220px"
+      bordered
+    />
+    <p class="demo-p demo-log">
+      Double-click a <strong>Note</strong>: <code>Shift+Enter</code> inserts a line,
+      <code>Enter</code> validates and the cell collapses to one line with an ellipsis.
+      The <strong>Terms</strong> column is read-only — click it to open the full text in a dialog.
     </p>
   </div>
 

@@ -6,6 +6,8 @@ import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
 import { colorValue } from "../lib/colors"
+import { radiusValue, useRadius } from "../lib/useComponentProps"
+import type { RadiusProp } from "../lib/useComponentProps"
 
 interface Props {
   modelValue?: unknown
@@ -30,6 +32,12 @@ interface Props {
   label?: string
   /** Label à gauche du contrôle */
   leftLabel?: boolean
+  /**
+   * Coins du carré : échelle `none` | `xs` | `sm` | `md` | `lg` (ou `true` = forme native).
+   * Défaut : `componentProps.QCheckbox.radius`, puis `componentProps.default.radius`
+   * (`q-config-provider`) — comme les autres contrôles.
+   */
+  radius?: RadiusProp
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -69,6 +77,10 @@ const isIndeterminate = computed(
 
 const isDisabled = computed(() => props.disable || props.readonly)
 
+// `radius` : prop > componentProps.QCheckbox > componentProps.default (comme QCard, QInput…)
+const effectiveRadius = useRadius("QCheckbox", () => props.radius)
+const boxRadius = computed(() => radiusValue(effectiveRadius.value))
+
 const toggle = () => {
   if (isDisabled.value) return
   if (isArrayModel.value) {
@@ -86,6 +98,9 @@ const toggle = () => {
 
 const boxStyle = computed<Record<string, string>>(() => {
   const style: Record<string, string> = {}
+  // Aucun style quand le rayon est `true` (forme native, 3px en CSS) ou non configuré
+  const radius = boxRadius.value
+  if (radius !== undefined) style.borderRadius = radius
   const color = colorValue(props.color)
   if (isChecked.value || isIndeterminate.value) {
     style.backgroundColor = color
