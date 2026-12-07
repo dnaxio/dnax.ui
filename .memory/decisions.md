@@ -4095,3 +4095,31 @@ des conditions) ou dès qu'une valeur existe.
 **Vérif** : `bun test lib` → 713 pass / 0 fail ; diagnostics 0 ; build docs EXIT 0 ;
 `/docs/components/{input,select,autocomplete}` → 200 avec 3 / 2 / 2 champs
 `q-field--label-inside` et `<label class="q-field__label">` dans le HTML SSR.
+
+## QTable — footer/pagination compact, sélecteur natif (`rows per page`) — 2026-12-03
+
+**Symptôme** : footer trop haut et « rows per page » mal aligné — un `QSelect` dans le footer
+rendait la structure de champ complète (`.q-field__control` + `.q-field__bottom` réservé),
+d'où une rangée plus haute que la pagination.
+
+**Correctif**
+- Le `QSelect` est remplacé par un **`<select>` natif stylé** (`.q-table__rows-native`) :
+  `appearance: none`, hauteur 30px, `border-radius: var(--q-radius)` (suit le thème),
+  padding droit pour un chevron Iconify superposé (`.q-table__rows-chevron`), focus
+  `--primary`, options colorées pour le dark. Wrappé dans `<label>` (+ texte) pour l'a11y.
+- `QSelect` n'est plus importé par `QTable` ; `rowsPerPageOptionLabel(value: number)` simplifié
+  (0 → « All »).
+- Footer : `min-height: 44px` (au lieu de 48), `padding: 6px 16px`, `gap: 6px 12px`,
+  `flex-wrap` (mobile), pagination idem.
+- Boutons de nav : **ghost** 30×30 (`border: 0`, hover `rgb(0 0 0 / .06)` / blanc 10 % en dark)
+  et icônes `lucide:chevron-left/right` au lieu des glyphes `‹`/`›`.
+- `rangeLabel` : tiret demi-cadratin (`1–20 of 1000`), `0 of 0` si vide, `first` borné (plus de
+  plage inversée si la page dépasse le total).
+- Nettoyage CSS : suppression de `.q-table__rows-field` (+ `.q-field__control`/`.q-field__bottom`
+  associés), ajout des overrides `.dark` du sélecteur.
+
+**Piège** : ne pas remettre un composant de champ (QSelect/QInput) dans le footer — ses rangées
+(label au-dessus, hint en dessous, hauteur de contrôle) cassent l'alignement et la hauteur.
+
+**Vérif** : build docs EXIT 0 ; `/docs/components/table` → 200, 17 `q-table__rows-native`,
+0 `q-table__rows-field`, chevrons SVG dans les boutons ; libellé `1–3 of 5`.

@@ -3708,9 +3708,10 @@ html.dark body {
 /* — bas de table / pagination — */
 .q-table__bottom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 6px 12px;
   min-height: 44px;
   padding: 6px 16px;
   border-top: 1px solid var(--q-table-border);
@@ -3719,8 +3720,9 @@ html.dark body {
 
 .q-table__pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 6px 16px;
   margin-left: auto;
 }
 
