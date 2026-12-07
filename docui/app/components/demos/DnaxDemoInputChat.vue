@@ -17,6 +17,7 @@ defineProps<{
     | "vibe"
     | "tools"
     | "actions"
+    | "labelInside"
 }>()
 
 /** Forme locale d'une option (structurellement compatible `ChatOption`). */
@@ -43,6 +44,8 @@ interface DemoAction {
 // — basic : v-model + journal du dernier envoi —
 const message = ref("")
 const lastSent = ref("")
+const insideMessage = ref("")
+const insideEmptyMessage = ref("")
 
 // — variants : outlined / filled / borderless / rounded —
 const outlinedMsg = ref("")
@@ -155,6 +158,23 @@ const onAction = (payload: { action: DemoAction; value: unknown }) => {
   </div>
 
   <!-- 2. Variants du champ (famille input) -->
+  <div v-else-if="demo === 'labelInside'" class="demo-field">
+    <q-input-chat
+      v-model:message="insideMessage"
+      label="Message"
+      placeholder="Write a message…"
+      label-placement="inside"
+      outlined
+    />
+    <q-input-chat
+      v-model:message="insideEmptyMessage"
+      label="Reply"
+      placeholder="Write a reply…"
+      label-placement="inside"
+      filled
+    />
+  </div>
+
   <div v-else-if="demo === 'variants'" class="demo-col">
     <q-input-chat v-model:message="outlinedMsg" placeholder="Outlined" outlined />
     <q-input-chat v-model:message="filledMsg" placeholder="Filled" filled />

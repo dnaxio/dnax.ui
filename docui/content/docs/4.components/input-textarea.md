@@ -16,9 +16,10 @@ A **multi-line** text field. **`<q-input-textarea>`** is textarea-only: unlike
 is anchored to the top of the control, `rows` sets the visible height, and the growth
 behaviour (`autogrow` + `max-rows`) is explicit.
 
-It keeps the field vocabulary of `<q-input>`: `label` shown above, `outlined` /
-`filled` / `borderless`, `dense`, `radius`, `error` / `error-message`, `hint`,
-`counter`, `clearable`, `prefix` / `suffix`, and the `#prepend` / `#append` slots.
+It keeps the field vocabulary of `<q-input>`: `label` shown above (or `label-placement="inside"`
+for a floating label), `outlined` / `filled` / `borderless`, `dense`, `radius`, `error` /
+`error-message`, `hint`, `counter`, `clearable`, `prefix` / `suffix`, and the `#prepend` /
+`#append` slots.
 
 ## Basic
 
@@ -178,6 +179,34 @@ const counted = ref("")
 `<q-input>` renders a textarea as soon as `autogrow`, `rows > 1` or `resize` is set —
 that keeps existing forms working, but `q-input-textarea` remains the recommended
 component for a real multi-line field.
+
+## Label inside (floating)
+
+`label-placement="inside"` moves the label **into** the control (Material-style floating label):
+centered while empty and idle, raised on focus or as soon as a value exists — on the border
+for `outlined`, at the top of the `filled` background. It doubles as the placeholder until it
+floats; `stack-label` keeps it raised permanently — it only applies with
+`label-placement="inside"`.
+
+::prose-show-case
+<dnax-demo-input-textarea demo="labelInside"></dnax-demo-input-textarea>
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const note = ref("A note written inside the field.\nIt already spans two lines.")
+const comment = ref("")
+</script>
+
+<template>
+  <q-input-textarea v-model="note" label="Note" label-placement="inside" outlined :rows="3" />
+  <q-input-textarea v-model="comment" label="Comment" label-placement="inside" filled :rows="2" />
+</template>
+```
+::
 
 ## API
 

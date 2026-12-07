@@ -19,6 +19,8 @@ interface Props {
   /** Mode d'affichage */
   mode?: "inline" | "popover" | "sheet" | "modal" | "dialog"
   label?: string
+  /** Placement du label (modes champ) : `"outside"` (défaut) ou `"inside"` (flottant) */
+  labelPlacement?: "outside" | "inside"
   stackLabel?: boolean
   hint?: string
   error?: boolean
@@ -54,6 +56,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   modelValue: null,
   mode: "inline",
+  labelPlacement: "outside",
   stackLabel: false,
   error: false,
   outlined: false,
@@ -113,6 +116,12 @@ const displayText = computed(() => (props.modelValue ? formatFn.value(props.mode
 const floatActive = computed(
   () => open.value || props.modelValue !== null || props.stackLabel,
 )
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
+)
 
 const fieldClasses = computed(() =>
   cn(
@@ -120,6 +129,7 @@ const fieldClasses = computed(() =>
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    labelInside.value && "q-field--label-inside",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
     props.disable && "q-field--disabled",
@@ -157,7 +167,7 @@ const sheetStyle = computed<Record<string, string> | undefined>(() =>
 // mesurer les rectangles et sérialiser le résultat.
 const popoverPlacement = ref<PopoverPlacement | null>(null)
 // Conserve le dernier emplacement à la fermeture : l'animation de sortie en dépend.
-const popoverStyle = computed<Record<string, string>>(() => {
+const popoverStyle = computed<Record<string, string>>((): Record<string, string> => {
   const p = popoverPlacement.value
   if (!p) return { visibility: "hidden" }
   return {
@@ -260,11 +270,12 @@ onBeforeUnmount(() => {
 
     <!-- Modes panneau : champ déclencheur -->
     <template v-else>
-      <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+      <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
       <div class="q-field__control" @click="openPopup">
+        <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
         <Icon :icon="icons.calendarDays" class="q-date-picker__field-icon" aria-hidden="true" />
         <span class="q-select__display" :class="{ 'q-select__display--placeholder': !displayText }">
-          {{ displayText || placeholder }}
+          {{ displayText || placeholderText }}
         </span>
         <button
           v-if="clearable && modelValue && !disable && !readonly"

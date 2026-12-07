@@ -53,6 +53,10 @@ interface Props {
   step?: number
   /** Label affiché au-dessus du champ */
   label?: string
+  /** Placement du label : `"outside"` (défaut) ou `"inside"` (label flottant dans le champ) */
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** — n'a d'effet qu'avec `label-placement="inside"` */
+  stackLabel?: boolean
   /** Aide affichée sous le champ */
   hint?: string
   /** État d'erreur */
@@ -87,6 +91,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   modelValue: null,
   currency: "EUR",
+  labelPlacement: "outside",
+  stackLabel: false,
   locale: "",
   currencyDisplay: "symbol",
   allowNegative: false,
@@ -164,16 +170,27 @@ const showClear = computed(
     (props.modelValue !== null || draft.value.integer !== "" || draft.value.fraction !== ""),
 )
 
+const hasValue = computed(() => props.modelValue !== null && props.modelValue !== undefined)
+const floatActive = computed(() => focused.value || hasValue.value || props.stackLabel)
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
+)
+
 const fieldClasses = computed(() =>
   cn(
     "q-input",
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    labelInside.value && "q-field--label-inside",
     effectiveRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
     props.disable && "q-field--disabled",
+    floatActive.value && "q-field--float",
   ),
 )
 
@@ -182,7 +199,7 @@ const inputAttrs = computed(() => ({
   inputmode: "decimal" as const,
   autocomplete: "off",
   id: props.id || undefined,
-  placeholder: props.placeholder,
+  placeholder: placeholderText.value,
   disabled: props.disable || undefined,
   readonly: props.readonly || undefined,
   "aria-invalid": props.error || undefined,
@@ -263,9 +280,10 @@ const symbolAfter = computed(() => format.value.symbol !== "" && format.value.po
 
 <template>
   <div class="q-input q-input-currency" :class="fieldClasses" :style="roundedStyle">
-    <label v-if="label" class="q-field__label-stack" :for="id">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack" :for="id">{{ label }}</label>
 
     <div class="q-field__control">
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <slot name="prepend">
         <Icon v-if="iconLeft" :icon="iconLeft" class="q-field__icon" aria-hidden="true" />
       </slot>

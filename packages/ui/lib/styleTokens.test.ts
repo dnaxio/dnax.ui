@@ -180,6 +180,91 @@ describe("pagination de QTable", () => {
   })
 })
 
+describe("champs — placement du label", () => {
+  const FIELDS = [
+    "QInput",
+    "QSelect",
+    "QAutocomplete",
+    "QInputPassword",
+    "QInputTextarea",
+    "QDatePicker",
+    "QCountryPicker",
+    "QInputTag",
+    "QInputCurrency",
+    "QInputChat",
+  ]
+
+  for (const name of FIELDS) {
+    it(`${name} expose la prop labelPlacement`, async () => {
+      const vue = await Bun.file(new URL(`../components/${name}.vue`, import.meta.url)).text()
+      expect({ name, prop: vue.includes("labelPlacement") }).toEqual({ name, prop: true })
+    })
+  }
+
+  it("le placement `inside` pose la classe `q-field--label-inside`", async () => {
+    for (const name of [
+      "QInput",
+      "QSelect",
+      "QAutocomplete",
+      "QInputTextarea",
+      "QDatePicker",
+      "QCountryPicker",
+      "QInputTag",
+      "QInputCurrency",
+      "QInputChat",
+    ]) {
+      const vue = await Bun.file(new URL(`../components/${name}.vue`, import.meta.url)).text()
+      expect({ name, inside: vue.includes('labelPlacement === "inside"') }).toEqual({
+        name,
+        inside: true,
+      })
+      expect({ name, cls: vue.includes("q-field--label-inside") }).toEqual({
+        name,
+        cls: true,
+      })
+    }
+  })
+
+  it("`stack-label` ne pilote que l'état, jamais le placement", async () => {
+    for (const name of [
+      "QInput",
+      "QSelect",
+      "QAutocomplete",
+      "QInputTextarea",
+      "QDatePicker",
+      "QCountryPicker",
+      "QInputTag",
+      "QInputCurrency",
+      "QInputChat",
+    ]) {
+      const vue = await Bun.file(new URL(`../components/${name}.vue`, import.meta.url)).text()
+      // Le placement ne dépend QUE de `labelPlacement` (plus d'implication `stack-label ⇒ inside`)
+      expect({
+        name,
+        placement: vue.includes(
+          'const labelInside = computed(() => props.labelPlacement === "inside")',
+        ),
+      }).toEqual({ name, placement: true })
+      expect({
+        name,
+        implication: vue.includes('props.labelPlacement === "inside" || props.stackLabel'),
+      }).toEqual({ name, implication: false })
+      // `stack-label` reste lu pour l'état de flottement (floatActive)
+      expect({ name, state: vue.includes("props.stackLabel") }).toEqual({ name, state: true })
+    }
+  })
+
+  it("le label flottant est stylé pour chaque variante", () => {
+    for (const selector of [
+      ".q-field--label-inside.q-field--float:not(.q-field--filled):not(.q-field--borderless) .q-field__label",
+      ".q-field--label-inside.q-field--float.q-field--filled .q-field__label",
+      ".q-field--label-inside.q-field--float.q-field--borderless .q-field__label",
+    ]) {
+      expect({ selector, present: css.includes(selector) }).toEqual({ selector, present: true })
+    }
+  })
+})
+
 describe("mode sombre des contrôles", () => {
   it("la bordure noire du checkbox / radio décoché est corrigée en sombre", () => {
     // Base claire : bordure codée en dur (le variant `--dark` du composant la corrige, mais

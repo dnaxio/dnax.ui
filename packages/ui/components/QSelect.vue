@@ -89,11 +89,11 @@ interface Props {
   displayValue?: string | ((opt: any) => any)
   label?: string
   /**
-   * Label **à l'intérieur** du champ (placeholder flottant, style Material) : centré tant que
-   * le champ est vide et inactif, puis remonté sur la bordure (`outlined`, variante par défaut)
-   * ou en haut du fond (`filled`) dès le focus ou qu'une valeur est sélectionnée.
+   * Placement du label : `"outside"` (défaut, au-dessus du champ) ou `"inside"` (label
+   * flottant dans le contrôle — sur la bordure en `outlined`, en haut du fond en `filled`).
    */
-  labelInside?: boolean
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** (parité Quasar) — n'a d'effet qu'avec `label-placement="inside"` */
   stackLabel?: boolean
   hint?: string
   error?: boolean
@@ -162,7 +162,7 @@ const props = withDefaults(defineProps<Props>(), {
   emitValue: false,
   hideSelected: false,
   maxValues: 0,
-  labelInside: false,
+  labelPlacement: "outside",
   stackLabel: false,
   error: false,
   outlined: false,
@@ -525,9 +525,12 @@ const floatActive = computed(
     props.stackLabel,
 )
 
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
-  props.labelInside && props.label && !floatActive.value ? undefined : props.placeholder,
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
 )
 
 const fieldClasses = computed(() =>
@@ -536,7 +539,7 @@ const fieldClasses = computed(() =>
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
-    props.labelInside && "q-field--label-inside",
+    labelInside.value && "q-field--label-inside",
     effectiveFieldRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",

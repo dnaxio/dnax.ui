@@ -5,10 +5,12 @@ import { ref } from "vue"
 
 defineProps<{
   /** Identifiant de la démo à afficher */
-  demo: "basic" | "rows" | "autogrow" | "resize" | "counter" | "variants" | "states"
+  demo: "basic" | "rows" | "autogrow" | "resize" | "counter" | "variants" | "states" | "labelInside"
 }>()
 
 const bio = ref("")
+const insideNote = ref("A note written inside the field.\nIt already spans two lines.")
+const insideEmpty = ref("")
 const oneLine = ref("")
 const sixLines = ref("")
 // Valeur multiligne **initiale** : l'auto-extension doit la mesurer au montage.
@@ -29,6 +31,11 @@ const hintVal = ref("")
 <template>
   <div v-if="demo === 'basic'" class="demo-field">
     <q-input-textarea v-model="bio" label="Bio" placeholder="Tell us about yourself…" />
+  </div>
+
+  <div v-else-if="demo === 'labelInside'" class="demo-col">
+    <q-input-textarea v-model="insideNote" label="Note" label-placement="inside" outlined :rows="3" />
+    <q-input-textarea v-model="insideEmpty" label="Comment" label-placement="inside" filled :rows="2" />
   </div>
 
   <div v-else-if="demo === 'rows'" class="demo-col">

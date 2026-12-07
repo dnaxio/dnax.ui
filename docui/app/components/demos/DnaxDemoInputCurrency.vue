@@ -5,11 +5,13 @@ import { computed, ref } from "vue"
 
 defineProps<{
   /** Identifiant de la démo à afficher */
-  demo: "basic" | "currencies" | "limits" | "form"
+  demo: "basic" | "currencies" | "limits" | "form" | "labelInside"
 }>()
 
 const price = ref<number | null>(1234.56)
 const tax = ref<number | null>(null)
+const insidePrice = ref<number | null>(1234.56)
+const insideEmpty = ref<number | null>(null)
 const total = computed(() => (price.value ?? 0) * 1.2)
 
 // — devise & locale —
@@ -65,6 +67,11 @@ const onForm = (event: Event) => {
   </div>
 
   <!-- 2. Devise et locale : symbole, place et décimales changent -->
+  <div v-else-if="demo === 'labelInside'" class="demo-stack">
+    <q-input-currency v-model="insidePrice" label="Prix" label-placement="inside" outlined />
+    <q-input-currency v-model="insideEmpty" label="Remise" label-placement="inside" filled />
+  </div>
+
   <div v-else-if="demo === 'currencies'" class="demo-stack">
     <div class="demo-row">
       <q-btn-group>

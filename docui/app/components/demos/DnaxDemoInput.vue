@@ -99,13 +99,13 @@ const fieldBgs = [
 
   <div v-else-if="demo === 'labelInside'" class="demo-row">
     <div class="demo-col">
-      <q-input v-model="insideName" label="Required *" label-inside outlined />
+      <q-input v-model="insideName" label="Required *" label-placement="inside" outlined />
     </div>
     <div class="demo-col">
-      <q-input v-model="insideFilled" label="Full name" label-inside filled />
+      <q-input v-model="insideFilled" label="Full name" label-placement="inside" filled />
     </div>
     <div class="demo-col">
-      <q-input v-model="insideEmpty" label="Email" label-inside dense type="email" />
+      <q-input v-model="insideEmpty" label="Email" label-placement="inside" dense type="email" />
     </div>
   </div>
 

@@ -16,6 +16,10 @@ interface Props {
   modelValue?: string | number | null
   /** Label affiché au-dessus du champ */
   label?: string
+  /** Placement du label : `"outside"` (défaut, au-dessus) ou `"inside"` (flottant dans le champ) */
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** — n'a d'effet qu'avec `label-placement="inside"` */
+  stackLabel?: boolean
   /** Aide affichée sous le champ */
   hint?: string
   /** État d'erreur */
@@ -64,6 +68,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   rows: 3,
+  labelPlacement: "outside",
+  stackLabel: false,
   maxRows: 0,
   autogrow: false,
   resize: "none",
@@ -97,17 +103,26 @@ const roundedStyle = computed(() => radiusStyle(effectiveRadius.value))
 
 const value = computed(() => String(props.modelValue ?? ""))
 
+const floatActive = computed(() => focused.value || value.value !== "" || props.stackLabel)
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
+)
+
 const fieldClasses = computed(() =>
   cn(
     "q-input-textarea",
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    labelInside.value && "q-field--label-inside",
     effectiveRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
     props.disable && "q-field--disabled",
-    focused.value && "q-field--float",
+    floatActive.value && "q-field--float",
     props.autogrow && "q-input-textarea--autogrow",
   ),
 )
@@ -158,8 +173,9 @@ defineExpose({
 
 <template>
   <div class="q-input-textarea" :class="fieldClasses" :style="roundedStyle">
-    <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div class="q-field__control">
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <slot name="prepend">
         <Icon v-if="iconLeft" :icon="iconLeft" class="q-field__icon" aria-hidden="true" />
       </slot>
@@ -171,7 +187,7 @@ defineExpose({
         :rows="rows"
         :style="textareaStyle"
         :maxlength="maxlength"
-        :placeholder="placeholder"
+        :placeholder="placeholderText"
         :autocomplete="autocomplete"
         :spellcheck="spellcheck"
         :disabled="disable || undefined"

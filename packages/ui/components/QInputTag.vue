@@ -14,6 +14,10 @@ interface Props {
   modelValue?: string[]
   /** Label affiché au-dessus du champ */
   label?: string
+  /** Placement du label : `"outside"` (défaut) ou `"inside"` (label flottant dans le champ) */
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** — n'a d'effet qu'avec `label-placement="inside"` */
+  stackLabel?: boolean
   placeholder?: string
   hint?: string
   error?: boolean
@@ -38,6 +42,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   modelValue: () => [],
+  labelPlacement: "outside",
+  stackLabel: false,
   outlined: false,
   filled: false,
   borderless: false,
@@ -64,6 +70,15 @@ const focusedTag = ref<number | null>(null)
 const editing = ref<{ index: number; value: string } | null>(null)
 
 const tags = computed(() => props.modelValue ?? [])
+const focused = ref(false)
+
+const floatActive = computed(() => focused.value || tags.value.length > 0 || props.stackLabel)
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
+)
 
 // — Ajout / retrait —
 const addTag = (raw: string) => {
@@ -210,18 +225,21 @@ const fieldClasses = computed(() =>
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    labelInside.value && "q-field--label-inside",
     effectiveRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
     props.disable && "q-field--disabled",
+    floatActive.value && "q-field--float",
   ),
 )
 </script>
 
 <template>
   <div class="q-input-tag" :class="fieldClasses" :style="roundedStyle">
-    <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div ref="controlEl" class="q-field__control q-input-tag__control" @click="inputEl?.focus()">
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <template v-for="(t, i) in tags" :key="`${t}-${i}`">
         <span
           v-if="editing?.index !== i"
@@ -260,14 +278,18 @@ const fieldClasses = computed(() =>
         ref="inputEl"
         class="q-field__native q-input-tag__native"
         :value="text"
-        :placeholder="tags.length ? undefined : placeholder"
+        :placeholder="tags.length ? undefined : placeholderText"
         :disabled="disable || undefined"
         :readonly="readonly || undefined"
         @input="text = ($event.target as HTMLInputElement).value"
         @keydown="onInputKeydown"
         @paste="onPaste"
-        @focus="(e) => emit('focus', e)"
+        @focus="(e) => {
+          focused = true
+          emit('focus', e)
+        }"
         @blur="(e) => {
+          focused = false
           if (text.trim()) addText()
           emit('blur', e)
         }"

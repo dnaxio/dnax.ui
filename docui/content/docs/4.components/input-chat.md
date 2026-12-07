@@ -524,6 +524,35 @@ const models = [
 ```
 ::
 
+## Label inside (floating)
+
+`label-placement="inside"` puts the label **inside** the control: centered while the message is
+empty and the field idle, raised on focus or as soon as there is text (or attachments) — on the
+border for `outlined`, at the top of the `filled` background. `stack-label` keeps it raised
+permanently (only with `label-placement="inside"`).
+
+::prose-show-case
+:dnax-demo-input-chat{demo="labelInside"}
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const message = ref("")
+const reply = ref("")
+</script>
+
+<template>
+  <q-input-chat v-model:message="message" label="Message" placeholder="Write a message…"
+    label-placement="inside" outlined />
+  <q-input-chat v-model:message="reply" label="Reply" placeholder="Write a reply…"
+    label-placement="inside" filled />
+</template>
+```
+::
+
 ## API
 
 :dnax-api{name="QInputChat"}

@@ -48,7 +48,7 @@ const modeDemo = ref<"inline" | "modal" | "sheet">("inline")
 // — Démo swipe-to-close —
 const swipeVal = ref("")
 
-// — Démo label-inside —
+// — Démo label-placement="inside" —
 const insideVal = ref("FR")
 const insideEmpty = ref("")
 </script>
@@ -153,7 +153,7 @@ const insideEmpty = ref("")
       option-value="code"
       option-label="name"
       label="Country"
-      label-inside
+      label-placement="inside"
       outlined
     />
     <q-autocomplete
@@ -162,7 +162,7 @@ const insideEmpty = ref("")
       option-value="code"
       option-label="name"
       label="Country (filled)"
-      label-inside
+      label-placement="inside"
       filled
     />
   </div>

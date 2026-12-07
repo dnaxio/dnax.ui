@@ -116,10 +116,11 @@ const frameworks = [
 
 ## Label inside (floating)
 
-`label-inside` puts the label **inside** the field (Material-style floating label). It stays
+`label-placement="inside"` puts the label **inside** the field (Material-style floating label). It stays
 centered while nothing is selected and the field is idle, then rises on focus / as soon as a
 value is chosen — onto the border for `outlined`, at the top of the `filled` background. It
-also acts as the placeholder until it floats.
+also acts as the placeholder until it floats. `stack-label` keeps it raised permanently — it
+only applies with `label-placement="inside"`.
 
 ::prose-show-case
 :dnax-demo-select{demo="labelInside"}
@@ -145,9 +146,9 @@ const country = ref(null)
 </script>
 
 <template>
-  <q-select v-model="color" :options="colors" label="Color" label-inside outlined />
+  <q-select v-model="color" :options="colors" label="Color" label-placement="inside" outlined />
   <q-select v-model="country" :options="countries" option-label="name" option-value="id"
-    label="Country" label-inside filled />
+    label="Country" label-placement="inside" filled />
 </template>
 ```
 ::

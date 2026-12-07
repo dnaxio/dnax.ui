@@ -235,6 +235,33 @@ const shortList = [
 ```
 ::
 
+## Label inside (floating)
+
+`label-placement="inside"` puts the label **inside** the field: centered until a country is
+chosen, raised when the panel opens or a value exists — on the border for `outlined`, at the
+top of the `filled` background. `stack-label` keeps it raised permanently (only with
+`label-placement="inside"`).
+
+::prose-show-case
+<dnax-demo-country-picker demo="labelInside"></dnax-demo-country-picker>
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const country = ref("FR")
+const destination = ref("")
+</script>
+
+<template>
+  <q-country-picker v-model="country" label="Country" label-placement="inside" outlined />
+  <q-country-picker v-model="destination" label="Destination" label-placement="inside" filled />
+</template>
+```
+::
+
 ## API
 
 <dnax-api name="QCountryPicker"></dnax-api>

@@ -4057,17 +4057,30 @@ checkbox.
 `/docs/layouts/config-provider`, `/docs/components/checkbox`, `/docs/components/radio` → 200 avec
 les sections/tableaux attendus.
 
-## Champs — label INSIDE (`label-inside`, placeholder flottant Material) — 2026-12-03
+## Champs — placement du label (`label-placement`, placeholder flottant Material) — 2026-12-03
 
 **Demande** : pouvoir afficher le label **dans** le contrôle (au lieu d'au-dessus) sur
 `q-input`, `q-select`, `q-autocomplete` — label sur la bordure (`outlined`) ou en haut du fond
 (`filled`), comme les champs Material des captures fournies.
 
-**API** : `labelInside?: boolean` (kebab `label-inside`) sur `QInput`, `QSelect`,
-`QAutocomplete` (+ `QInputPassword`, qui transmet `$props`). Le label intérieur sert de
-placeholder tant qu'il n'est pas remonté (`placeholderText` → `undefined` si `!floatActive`) ;
-il remonte au focus, à l'**ouverture du popup** (`QSelect`/`QAutocomplete`, ajout à la liste
-des conditions) ou dès qu'une valeur existe.
+**API** : `labelPlacement?: "outside" | "inside"` (kebab `label-placement`, défaut
+`"outside"`) sur **les 10 champs à surface de contrôle** : `QInput`, `QSelect`, `QAutocomplete`,
+`QInputTextarea`, `QDatePicker` (modes panneau), `QCountryPicker`, `QInputTag`,
+`QInputCurrency`, `QInputChat` (+ `QInputPassword`, wrapper qui transmet `$props`).
+**Exclus** : `QInputOtp` (rangée de cases, pas de surface de champ), `QFilePicker` /
+`QImagePicker` (liste/grille + bouton, pas de surface) — un label « dedans » n'y a rien où
+s'asseoir ; leur label au-dessus est le seul placement pertinent.
+Le placement `inside` sert de placeholder tant que le label n'est pas remonté
+(`placeholderText` → `undefined` si `!floatActive`) ; il remonte au focus, à l'**ouverture du
+popup** (`QSelect`/`QAutocomplete`) ou dès qu'une valeur existe.
+`stackLabel` (conservé) n'est **plus** déprécié : il ne pilote **que l'état** (label toujours
+remonté, parité Quasar) et n'a d'effet qu'avec `label-placement="inside"`. Les deux axes sont
+**orthogonaux** — `labelInside = computed(() => placement === "inside")` et `floatActive` ajoute
+`|| stackLabel` — plus d'implication (`stack-label` seul ne change rien) ni de combinaison
+contradictoire (`outside` + `stack-label` est simplement sans effet).
+
+> Historique : l'implémentation initiale était un booléen `label-inside` ; renommée **avant
+> publication** (0.0.82 non publié) en `label-placement`, plus extensible (`"left"`, `"right"`…).
 
 **CSS** (`.q-field--label-inside`, `styles/main.css`) :
 - le CSS `.q-field__label` (absolu dans `.q-field__control`) existait déjà mais était **mort** :
@@ -4083,18 +4096,26 @@ des conditions) ou dès qu'une valeur existe.
 **Pièges**
 - Ne mettre un `background` sur le label **que** dans l'état remonté : sinon il masque la
   bordure au centre du champ.
+- `QInputChat` : son `.q-field__control.q-input-chat__control` est en `<style scoped>` (padding
+  en shorthand, spécificité + attribut) → les règles globales `--label-inside` perdent ; ajouter
+  localement `padding-top: 18px` (14 en dense) pour `filled`.
 - `--q-field-notch-bg` dépend de la variante : le contrôle `outlined` est **transparent**
   (→ `--background`), la variante par défaut a un fond opaque (→ `--q-field-bg` / `#fff`,
   `--muted` en dark). Sur une carte en dark, surcharger `--q-field-notch-bg: var(--card)`.
 - L'ancienne règle `.q-input.q-field--float .q-field__label { top: 6px }` ne s'appliquait à
   rien (label jamais rendu) ; remplacée par les règles scoped `--label-inside`.
 
-**Docs** : sections « Label inside (floating) » dans `input.md`, `select.md`,
-`autocomplete.md` + démos `demo="labelInside"` (DnaxDemoInput / Select / Autocomplete).
+**Docs** : sections « Label inside (floating) » sur 9 pages (`input`, `select`, `autocomplete`,
+`input-textarea`, `date-picker`, `country-picker`, `input-tag`, `input-currency`, `input-chat`)
+avec `label-placement="inside"` + `stack-label`, démos `demo="labelInside"` (ids inchangés).
+Tests : `lib/styleTokens.test.ts` vérifie les 10 composants (`labelPlacement`), la classe
+`q-field--label-inside`, l'**absence d'implication** `stack-label ⇒ inside` (axes séparés) et les
+3 sélecteurs CSS.
 
-**Vérif** : `bun test lib` → 713 pass / 0 fail ; diagnostics 0 ; build docs EXIT 0 ;
-`/docs/components/{input,select,autocomplete}` → 200 avec 3 / 2 / 2 champs
-`q-field--label-inside` et `<label class="q-field__label">` dans le HTML SSR.
+**Vérif** : `bun test lib` → 726 pass / 0 fail ; diagnostics 0 ; build docs EXIT 0 ;
+`/docs/components/{input,select,autocomplete,input-textarea,date-picker,country-picker,input-tag,input-currency,input-chat}`
+→ 200, chaque page avec sa section et ses champs `q-field--label-inside` +
+`<label class="q-field__label">` dans le HTML SSR.
 
 ## QTable — footer/pagination compact, sélecteur natif (`rows per page`) — 2026-12-03
 

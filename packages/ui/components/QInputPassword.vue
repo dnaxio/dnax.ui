@@ -11,9 +11,9 @@ import type { RadiusProp } from "../lib/useComponentProps"
 interface Props {
   modelValue?: string | number | null
   label?: string
-  /** Label **dans** le champ (placeholder flottant) — transmis à QInput */
-  labelInside?: boolean
-  /** Label fixé au-dessus du champ */
+  /** Placement du label — transmis à QInput (`"outside"` par défaut) */
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** — n'a d'effet qu'avec `label-placement="inside"` */
   stackLabel?: boolean
   hint?: string
   error?: boolean

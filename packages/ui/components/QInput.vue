@@ -19,13 +19,16 @@ interface Props {
   /** Label affiché au-dessus du champ */
   label?: string
   /**
-   * Label **à l'intérieur** du champ (placeholder flottant, style Material) : centré tant que
-   * le champ est vide et inactif, puis remonté sur la bordure (`outlined`, variante par défaut)
-   * ou en haut du fond (`filled`) dès le focus ou qu'une valeur est présente.
-   * `false` (défaut) : label au-dessus du champ.
+   * Placement du label :
+   * - `"outside"` (défaut) : au-dessus du champ ;
+   * - `"inside"` : dans le contrôle — label flottant (centré à vide, remonté au focus / dès
+   *   qu'une valeur existe ; posé sur la bordure en `outlined`, en haut du fond en `filled`).
    */
-  labelInside?: boolean
-  /** @deprecated Le label est toujours affiché au-dessus — cette prop est ignorée */
+  labelPlacement?: "outside" | "inside"
+  /**
+   * Label **toujours remonté** (parité Quasar) — n'a d'effet qu'avec
+   * `label-placement="inside"` : le label reste remonté même vide et sans focus.
+   */
   stackLabel?: boolean
   /** Aide affichée sous le champ */
   hint?: string
@@ -79,7 +82,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   type: "text",
-  labelInside: false,
+  labelPlacement: "outside",
   stackLabel: false,
   error: false,
   counter: false,
@@ -192,9 +195,12 @@ const displayValue = computed(() => {
 
 const floatActive = computed(() => focused.value || value.value !== "" || props.stackLabel)
 
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
-  props.labelInside && props.label && !floatActive.value ? undefined : props.placeholder,
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
 )
 
 const fieldClasses = computed(() =>
@@ -203,7 +209,7 @@ const fieldClasses = computed(() =>
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
-    props.labelInside && "q-field--label-inside",
+    labelInside.value && "q-field--label-inside",
     effectiveRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",

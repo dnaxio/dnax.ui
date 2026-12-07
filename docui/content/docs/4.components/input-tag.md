@@ -101,6 +101,33 @@ const tags = ref(["ada@dnax.dev", "grace@dnax.dev"])
 ```
 ::
 
+## Label inside (floating)
+
+`label-placement="inside"` moves the label **into** the control: centered while there are no
+tags and the field is idle, raised on focus or as soon as a tag exists — on the border for
+`outlined`, at the top of the `filled` background. `stack-label` keeps it raised permanently
+(only with `label-placement="inside"`).
+
+::prose-show-case
+<dnax-demo-input-tag demo="labelInside"></dnax-demo-input-tag>
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const skills = ref(["Vue", "TypeScript"])
+const tags = ref<string[]>([])
+</script>
+
+<template>
+  <q-input-tag v-model="skills" label="Skills" label-placement="inside" outlined />
+  <q-input-tag v-model="tags" label="Tags" label-placement="inside" filled />
+</template>
+```
+::
+
 ## API
 
 <dnax-api name="QInputTag"></dnax-api>

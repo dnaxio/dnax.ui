@@ -159,6 +159,33 @@ const total = computed(() => (price.value ?? 0) * quantity.value + (shipping.val
 separator and digits beyond `decimals` are dropped as they are typed — the model can never
 receive a malformed amount.
 
+## Label inside (floating)
+
+`label-placement="inside"` renders the label **inside** the field: centered while the amount is
+empty and the field idle, raised on focus or as soon as an amount is set — on the border for
+`outlined`, at the top of the `filled` background. `stack-label` keeps it raised permanently
+(only with `label-placement="inside"`).
+
+::prose-show-case
+<dnax-demo-input-currency demo="labelInside"></dnax-demo-input-currency>
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const price = ref<number | null>(1234.56)
+const discount = ref<number | null>(null)
+</script>
+
+<template>
+  <q-input-currency v-model="price" label="Price" label-placement="inside" outlined />
+  <q-input-currency v-model="discount" label="Discount" label-placement="inside" filled />
+</template>
+```
+::
+
 ## API
 
 <dnax-api name="QInputCurrency"></dnax-api>

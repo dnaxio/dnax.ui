@@ -143,10 +143,14 @@ const denseVal = ref("")
 
 ### Label inside (floating)
 
-`label-inside` moves the label **into** the control — a Material-style floating label:
+`label-placement="inside"` moves the label **into** the control — a Material-style floating label:
 centered while the field is empty and idle, then raised on focus or as soon as a value
 exists — onto the border (`outlined`, with a notch), at the top of the filled background,
 or above the text when `borderless`. The label doubles as the placeholder until it floats.
+
+`stack-label` (Quasar vocabulary) keeps the label raised permanently — it only applies with
+`label-placement="inside"` (on its own it changes nothing). Handy when a row of fields must keep
+the same height.
 
 ::prose-show-case
 :dnax-demo-input{demo="labelInside"}
@@ -163,9 +167,9 @@ const email = ref("")
 </script>
 
 <template>
-  <q-input v-model="name" label="Required *" label-inside outlined />
-  <q-input v-model="fullName" label="Full name" label-inside filled />
-  <q-input v-model="email" label="Email" label-inside dense type="email" />
+  <q-input v-model="name" label="Required *" label-placement="inside" outlined />
+  <q-input v-model="fullName" label="Full name" label-placement="inside" filled />
+  <q-input v-model="email" label="Email" label-placement="inside" dense type="email" />
 </template>
 ```
 ::

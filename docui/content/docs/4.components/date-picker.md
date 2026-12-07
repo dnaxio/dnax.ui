@@ -253,6 +253,34 @@ so the server and the client render the same markup.
 </q-config-provider>
 ```
 
+## Label inside (floating)
+
+With `label-placement="inside"`, the trigger label lives **inside** the control: centered while
+no date is picked and the field is idle, raised on open / as soon as a date exists — on the
+border for `outlined`, at the top of the `filled` background. `stack-label` keeps it raised
+permanently (only with `label-placement="inside"`). Panel modes only — the `inline` calendar has
+no field.
+
+::prose-show-case
+<dnax-demo-date-picker demo="labelInside"></dnax-demo-date-picker>
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const due = ref<Date | null>(null)
+const start = ref<Date | null>(new Date())
+</script>
+
+<template>
+  <q-date-picker v-model="due" mode="popover" label="Due date" label-placement="inside" outlined />
+  <q-date-picker v-model="start" mode="popover" label="Start date" label-placement="inside" filled />
+</template>
+```
+::
+
 ## API
 
 <dnax-api name="QDatePicker"></dnax-api>

@@ -102,7 +102,7 @@ const city = ref<string | null>(null)
         v-model="color"
         :options="colors"
         label="Color"
-        label-inside
+        label-placement="inside"
         outlined
       />
     </div>
@@ -113,7 +113,7 @@ const city = ref<string | null>(null)
         option-label="name"
         option-value="id"
         label="Country"
-        label-inside
+        label-placement="inside"
         filled
       />
     </div>

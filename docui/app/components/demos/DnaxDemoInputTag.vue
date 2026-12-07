@@ -5,12 +5,14 @@ import { ref } from "vue"
 
 defineProps<{
   /** Demo identifier to render */
-  demo: "basic" | "events" | "states"
+  demo: "basic" | "events" | "states" | "labelInside"
 }>()
 
 const emails = ref(["ada@dnax.dev", "grace@dnax.dev"])
 const features = ref(["Wi-Fi", "GPS"])
 const limited = ref(["alpha"])
+const insideTags = ref(["Vue", "TypeScript"])
+const insideEmptyTags = ref<string[]>([])
 const lastEvent = ref("")
 </script>
 
@@ -22,6 +24,11 @@ const lastEvent = ref("")
       placeholder="Type and press Enter"
       outlined
     />
+  </div>
+
+  <div v-else-if="demo === 'labelInside'" class="demo-col">
+    <q-input-tag v-model="insideTags" label="Skills" label-placement="inside" outlined />
+    <q-input-tag v-model="insideEmptyTags" label="Tags" label-placement="inside" filled />
   </div>
 
   <div v-else-if="demo === 'events'" class="demo-field">

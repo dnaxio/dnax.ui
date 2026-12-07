@@ -71,6 +71,10 @@ interface Props {
   placeholder?: string
   /** Label affiché au-dessus du champ */
   label?: string
+  /** Placement du label : `"outside"` (défaut) ou `"inside"` (label flottant dans le champ) */
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** — n'a d'effet qu'avec `label-placement="inside"` */
+  stackLabel?: boolean
   /** Aide affichée sous le champ */
   hint?: string
   /** État d'erreur */
@@ -147,6 +151,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  labelPlacement: "outside",
+  stackLabel: false,
   error: false,
   counter: false,
   rows: 1,
@@ -214,6 +220,7 @@ watch(
 
 // — Fichiers joints : même principe (état interne synchronisé sur la prop).
 const localFiles = ref<File[]>([...props.files])
+const focused = ref(false)
 watch(
   () => props.files,
   (next) => {
@@ -225,12 +232,23 @@ watch(
 const effectiveRadius = useRadius("QInputChat", () => props.radius)
 const roundedStyle = computed(() => radiusStyle(effectiveRadius.value))
 
+const floatActive = computed(
+  () => focused.value || value.value !== "" || localFiles.value.length > 0 || props.stackLabel,
+)
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
+)
+
 const fieldClasses = computed(() =>
   cn(
     "q-input-chat",
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    labelInside.value && "q-field--label-inside",
     effectiveRadius.value === true && "q-field--rounded",
     props.dense && "q-field--dense",
     props.error && "q-field--error",
@@ -240,6 +258,7 @@ const fieldClasses = computed(() =>
     // `padding` fourni → la hauteur du champ est réglée par le contrôle (plein
     // composeur) : le textarea garde la hauteur de champ standard.
     props.padding && "q-input-chat--custom-padding",
+    floatActive.value && "q-field--float",
   ),
 )
 
@@ -433,16 +452,20 @@ const onCompositionEnd = () => {
   composing.value = false
 }
 
-const onFocus = (e: FocusEvent) => emit("focus", e)
+const onFocus = (e: FocusEvent) => {
+  focused.value = true
+  emit("focus", e)
+}
 
 const onBlur = (e: FocusEvent) => {
+  focused.value = false
   composing.value = false
   emit("blur", e)
 }
 
 const inputAttrs = computed(() => ({
   maxlength: props.maxlength,
-  placeholder: props.placeholder,
+  placeholder: placeholderText.value,
   disabled: props.disable || undefined,
   readonly: props.readonly || undefined,
   "aria-label": props.label ?? props.placeholder,
@@ -455,7 +478,7 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
 
 <template>
   <div class="q-input-chat" :class="fieldClasses" :style="roundedStyle" v-bind="$attrs">
-    <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
 
     <!-- Fichiers joints : pastilles retirables au-dessus du textarea -->
     <div v-if="showFiles && localFiles.length" class="q-input-chat__files">
@@ -477,6 +500,7 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
     </div>
 
     <div class="q-field__control q-input-chat__control" :style="controlStyle">
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <slot name="prepend" />
       <div class="q-input-chat__textarea-wrap">
         <textarea
@@ -627,6 +651,16 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
 .q-field__control.q-input-chat__control {
   align-items: center;
   padding: var(--q-input-chat-padding, 0 12px);
+}
+
+/* `label-placement="inside"` + `filled` : réserve la hauteur du label remonté
+   (le padding du contrôle est en shorthand plus bas, d'où la spécificité montée). */
+.q-input-chat.q-field--label-inside.q-field--filled .q-field__control.q-input-chat__control {
+  padding-top: 18px;
+}
+
+.q-input-chat.q-field--label-inside.q-field--dense.q-field--filled .q-field__control.q-input-chat__control {
+  padding-top: 14px;
 }
 
 /* Enveloppe du textarea : prend la largeur restante (prépare les piliers gauche/droite). */

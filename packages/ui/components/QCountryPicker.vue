@@ -42,6 +42,10 @@ interface Props {
   showDial?: boolean
   /** Label au-dessus du champ */
   label?: string
+  /** Placement du label : `"outside"` (défaut) ou `"inside"` (label flottant dans le champ) */
+  labelPlacement?: "outside" | "inside"
+  /** Label **toujours remonté** — n'a d'effet qu'avec `label-placement="inside"` */
+  stackLabel?: boolean
   /** Titre du panneau (sheet/modal/dialog) — défaut : label ou placeholder */
   title?: string
   /** Largeur du panneau (sheet/modal/dialog) */
@@ -86,6 +90,8 @@ const props = withDefaults(defineProps<Props>(), {
   language: "en",
   mode: "inline",
   placeholder: "Select a country",
+  labelPlacement: "outside",
+  stackLabel: false,
   searchable: true,
   showDial: true,
   label: "",
@@ -295,21 +301,31 @@ const onHandleUp = () => {
   currentDy = 0
 }
 
+const floatActive = computed(() => open.value || props.modelValue !== "" || props.stackLabel)
+/** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const labelInside = computed(() => props.labelPlacement === "inside")
+// Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
+const placeholderText = computed(() =>
+  labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
+)
+
 const fieldClasses = computed(() =>
   cn(
     "q-country-picker q-input",
     props.outlined && "q-field--outlined",
     props.filled && "q-field--filled",
     props.borderless && "q-field--borderless",
+    labelInside.value && "q-field--label-inside",
     props.dense && "q-field--dense",
     props.disable && "q-field--disabled",
+    floatActive.value && "q-field--float",
   ),
 )
 </script>
 
 <template>
   <div ref="rootEl" :class="fieldClasses">
-    <label v-if="label" class="q-field__label-stack">{{ label }}</label>
+    <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div
       class="q-field__control q-country-picker__field"
       :class="{ 'q-country-picker__field--open': open }"
@@ -320,6 +336,7 @@ const fieldClasses = computed(() =>
       @click="onFieldClick"
       @keydown="onKeydown"
     >
+      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
       <span v-if="selected" class="q-country-picker__flag" aria-hidden="true">
         {{ flagOf(selected.code) }}
       </span>
@@ -327,7 +344,7 @@ const fieldClasses = computed(() =>
         class="q-country-picker__label"
         :class="{ 'q-country-picker__label--placeholder': !selected }"
       >
-        {{ selected ? countryName(selected) : placeholder }}
+        {{ selected ? countryName(selected) : placeholderText }}
       </span>
       <span v-if="selected && showDial" class="q-country-picker__dial">
         {{ selected.dial }}

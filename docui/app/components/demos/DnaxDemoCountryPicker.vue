@@ -5,11 +5,13 @@ import { ref } from "vue"
 
 defineProps<{
   /** Identifiant de la démo à afficher */
-  demo: "modes" | "sheet-options" | "basic" | "language" | "styles" | "no-dial" | "custom"
+  demo: "modes" | "sheet-options" | "basic" | "language" | "styles" | "no-dial" | "custom" | "labelInside"
 }>()
 
 const code = ref("FR")
 const codeNoDial = ref("JP")
+const codeInside = ref("FR")
+const codeInsideEmpty = ref("")
 const mode = ref<"inline" | "modal" | "sheet" | "dialog">("inline")
 const modes = [
   { label: "Inline", value: "inline" },
@@ -67,6 +69,16 @@ const shortList = [
     translucent
     persistent
   />
+
+  <div v-else-if="demo === 'labelInside'" class="demo-col">
+    <q-country-picker v-model="codeInside" label="Country" label-placement="inside" outlined />
+    <q-country-picker
+      v-model="codeInsideEmpty"
+      label="Destination"
+      label-placement="inside"
+      filled
+    />
+  </div>
 
   <div v-else-if="demo === 'basic'" class="demo-col">
     <q-country-picker v-model="code" label="Country" />

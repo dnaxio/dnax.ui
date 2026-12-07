@@ -123,10 +123,11 @@ Same field variants as `q-input` (`outlined`,
 
 ## Label inside (floating)
 
-`label-inside` renders the label **inside** the control (Material-style floating label):
+`label-placement="inside"` renders the label **inside** the control (Material-style floating label):
 centered while the suggestion is empty and the field idle, raised on focus or as soon as a
 value is set — on the border (`outlined`, with a notch) or at the top of the `filled`
-background. It doubles as the placeholder until it floats.
+background. It doubles as the placeholder until it floats. `stack-label` keeps the label raised
+permanently — it only applies with `label-placement="inside"`.
 
 ::prose-show-case
 :dnax-demo-autocomplete{demo="labelInside"}
@@ -149,9 +150,9 @@ const empty = ref("")
 
 <template>
   <q-autocomplete v-model="value" :options="countries" option-value="code" option-label="name"
-    label="Country" label-inside outlined />
+    label="Country" label-placement="inside" outlined />
   <q-autocomplete v-model="empty" :options="countries" option-value="code" option-label="name"
-    label="Country (filled)" label-inside filled />
+    label="Country (filled)" label-placement="inside" filled />
 </template>
 ```
 ::
