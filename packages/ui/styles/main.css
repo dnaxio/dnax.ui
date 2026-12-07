@@ -3810,6 +3810,24 @@ html.dark body {
   color: #fff;
 }
 
+/* Thème sombre (sans la prop `dark`) : mêmes surfaces lisibles */
+.dark .q-table__rows-native {
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+.dark .q-table__rows-native:hover {
+  border-color: rgb(255 255 255 / 0.35);
+}
+
+.dark .q-table__rows-native option {
+  background-color: var(--card);
+  color: var(--foreground);
+}
+
+.dark .q-table__nav-btn:hover:not(:disabled) {
+  background-color: rgb(255 255 255 / 0.1);
+}
+
 .q-table__page-nav {
   display: flex;
   align-items: center;
@@ -3820,15 +3838,28 @@ html.dark body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 1px solid var(--q-table-border);
-  border-radius: 4px;
+  border: 0;
+  border-radius: var(--q-radius);
   background: transparent;
   color: inherit;
-  font-size: 16px;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.q-table__nav-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.q-table__nav-btn:hover:not(:disabled) {
+  background-color: rgb(0 0 0 / 0.06);
+}
+
+.q-table--dark .q-table__nav-btn:hover:not(:disabled) {
+  background-color: rgb(255 255 255 / 0.1);
 }
 
 .q-table__nav-btn:disabled {
@@ -3839,6 +3870,8 @@ html.dark body {
 .q-table__page {
   min-width: 44px;
   text-align: center;
+  /* Chiffres à chasse fixe : le compteur ne « saute » plus quand on change de page */
+  font-variant-numeric: tabular-nums;
 }
 
 /* ===== QCollapse ===== */

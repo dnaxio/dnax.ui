@@ -757,7 +757,7 @@ const virtual = computed(() => {
             aria-label="Page précédente"
             @click="page--"
           >
-            ‹
+            <Icon :icon="icons.chevronLeft" aria-hidden="true" />
           </button>
           <span class="q-table__page">{{ page }} / {{ pageCount }}</span>
           <button
@@ -767,7 +767,7 @@ const virtual = computed(() => {
             aria-label="Page suivante"
             @click="page++"
           >
-            ›
+            <Icon :icon="icons.chevronRight" aria-hidden="true" />
           </button>
         </div>
       </div>
