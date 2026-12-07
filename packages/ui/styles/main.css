@@ -2269,14 +2269,20 @@ html.dark body {
   left: 12px;
   top: 50%;
   transform: translateY(-50%);
+  transform-origin: left center;
   color: rgb(0 0 0 / 0.55);
   font-size: 14px;
   line-height: 1;
   pointer-events: none;
+  /* Même courbe que Material : montée + rétrécissement simultanés, retour fluide */
   transition:
-    top 0.2s ease,
-    font-size 0.2s ease,
-    color 0.2s ease;
+    top 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    font-size 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.16s ease,
+    background-color 0.16s ease;
+  /* Le label **épouse son texte** (shrink-to-fit) : son fond ne doit couvrir que la bordure
+     sous le texte (l'encoche), jamais toute la largeur du contrôle. */
   max-width: calc(100% - 24px);
   overflow: hidden;
   text-overflow: ellipsis;

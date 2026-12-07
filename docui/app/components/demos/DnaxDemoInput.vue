@@ -42,6 +42,7 @@ const insideName = ref("Hello World")
 const insideEmpty = ref("")
 const insideDense = ref("")
 const insideFilled = ref("Ada Lovelace")
+const insideSearch = ref("")
 
 // — Fond des champs (`--q-field-bg`) —
 const fieldBgText = ref("")
@@ -106,6 +107,14 @@ const fieldBgs = [
     </div>
     <div class="demo-col">
       <q-input v-model="insideEmpty" label="Email" label-placement="inside" dense type="email" />
+    </div>
+    <div class="demo-col">
+      <q-input
+        v-model="insideSearch"
+        label="Rechercher"
+        label-placement="inside"
+        icon-left="lucide:search"
+      />
     </div>
   </div>
 

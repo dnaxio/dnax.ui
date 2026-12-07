@@ -147,6 +147,8 @@ const denseVal = ref("")
 centered while the field is empty and idle, then raised on focus or as soon as a value
 exists — onto the border (`outlined`, with a notch), at the top of the filled background,
 or above the text when `borderless`. The label doubles as the placeholder until it floats.
+With a leading icon (`icon-left`) or `#prepend` content, the label **aligns with the input
+start** (measured), so it never overlaps the icon.
 
 `stack-label` (Quasar vocabulary) keeps the label raised permanently — it only applies with
 `label-placement="inside"` (on its own it changes nothing). Handy when a row of fields must keep
@@ -164,12 +166,14 @@ import { ref } from "vue"
 const name = ref("Hello World")
 const fullName = ref("Ada Lovelace")
 const email = ref("")
+const search = ref("")
 </script>
 
 <template>
   <q-input v-model="name" label="Required *" label-placement="inside" outlined />
   <q-input v-model="fullName" label="Full name" label-placement="inside" filled />
   <q-input v-model="email" label="Email" label-placement="inside" dense type="email" />
+  <q-input v-model="search" label="Rechercher" label-placement="inside" icon-left="lucide:search" />
 </template>
 ```
 ::

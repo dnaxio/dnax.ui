@@ -56,6 +56,7 @@ import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref
 import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
+import { labelStyle, useLabelInset } from "../lib/fieldLabel"
 import { radiusStyle, radiusValue, useRadius } from "../lib/useComponentProps"
 import type { RadiusProp } from "../lib/useComponentProps"
 import { useOverlayBack } from "../lib/overlayBack"
@@ -526,7 +527,9 @@ const floatActive = computed(
 )
 
 /** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const controlEl = ref<HTMLElement | null>(null)
 const labelInside = computed(() => props.labelPlacement === "inside")
+const labelInset = useLabelInset(controlEl, { deps: () => [props.iconLeft, props.labelPlacement, props.dense] })
 
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
@@ -754,8 +757,8 @@ const sheetClass = computed(() => [`q-select__sheet--${props.mode}`, modeOptions
 <template>
   <div ref="rootEl" class="q-select" :class="fieldClasses" :style="fieldRadiusStyle" v-bind="$attrs">
     <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
-    <div class="q-field__control" @click="onControlClick">
-      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
+    <div ref="controlEl" class="q-field__control" @click="onControlClick">
+      <label v-if="label && labelInside" class="q-field__label" :style="labelStyle(labelInset)">{{ label }}</label>
       <slot name="prepend">
         <Icon v-if="iconLeft" :icon="iconLeft" class="q-field__icon" aria-hidden="true" />
       </slot>

@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
+import { labelStyle, useLabelInset } from "../lib/fieldLabel"
 import { useOverlayBack } from "../lib/overlayBack"
 import { COUNTRIES, flagOf } from "../lib/countries"
 import type { Country } from "../lib/countries"
@@ -303,7 +304,9 @@ const onHandleUp = () => {
 
 const floatActive = computed(() => open.value || props.modelValue !== "" || props.stackLabel)
 /** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const controlEl = ref<HTMLElement | null>(null)
 const labelInside = computed(() => props.labelPlacement === "inside")
+const labelInset = useLabelInset(controlEl, { deps: () => [props.labelPlacement, props.dense] })
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
   labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
@@ -327,6 +330,7 @@ const fieldClasses = computed(() =>
   <div ref="rootEl" :class="fieldClasses">
     <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div
+      ref="controlEl"
       class="q-field__control q-country-picker__field"
       :class="{ 'q-country-picker__field--open': open }"
       role="combobox"
@@ -336,7 +340,7 @@ const fieldClasses = computed(() =>
       @click="onFieldClick"
       @keydown="onKeydown"
     >
-      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
+      <label v-if="label && labelInside" class="q-field__label" :style="labelStyle(labelInset)">{{ label }}</label>
       <span v-if="selected" class="q-country-picker__flag" aria-hidden="true">
         {{ flagOf(selected.code) }}
       </span>

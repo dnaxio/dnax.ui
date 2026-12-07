@@ -4093,9 +4093,31 @@ contradictoire (`outside` + `stack-label` est simplement sans effet).
 - `borderless` : label remonté au-dessus du texte, sans fond ;
 - état : `--primary` au focus, `--negative` en erreur ; dark = blanc translucide.
 
+**Alignement du label (icône / `#prepend`)** : le label absolu ne doit pas se poser sur une
+icône de tête. `lib/fieldLabel.ts` (pur + testé : `labelInsetFromRects`, 4 tests) fournit
+`useLabelInset(controlEl)` — mesure la position du **premier contenu** du contrôle
+(`LABEL_CONTENT_SELECTOR` : `.q-field__native`, `.q-select__display`, `.q-select__chip`,
+`.q-input-tag__chip`, `.q-country-picker__label`), bordure gauche exclue, ResizeObserver +
+watch des props — et `labelStyle(inset)` donne le style du label (`left` + `maxWidth`).
+Aucune mesure côté serveur (valeur par défaut 12px → SSR/hydratation stables).
+
+⚠️ Le label **épouse son texte** (shrink-to-fit, **pas de `right`**) : c'est son `background`
+qui crée l'encoche en masquant la bordure. Avec `right: 12px` (essayé), la boîte s'étirait sur
+toute la largeur et le fond **effaçait la bordure supérieure du champ entier** (visible dès
+qu'un `label-placement="inside"` passait au-dessus). `maxWidth` inline = `100% - (inset + 12px)`
+borne la troncature sans déborder à droite.
+**Transition** : `top` / `transform` / `font-size` sur `200ms cubic-bezier(0.4, 0, 0.2, 1)`
+(remontée + rétrécissement simultanés, comme Material), `color` / `background-color` sur 160ms ;
+`right: 12px` remplace `max-width` pour que la troncature suive le décalage gauche.
+
 **Pièges**
 - Ne mettre un `background` sur le label **que** dans l'état remonté : sinon il masque la
   bordure au centre du champ.
+- Le label doit s'aligner sur le **contenu** (`LABEL_CONTENT_SELECTOR`), jamais sur le bord du
+  contrôle : `QDatePicker` (icône calendrier) et `QCountryPicker` (drapeau) étaient les cas
+  visibles, en plus de `icon-left` / `#prepend`.
+- Ne **jamais** donner de `right` (ou une largeur pleine) au label flottant : le fond de l'encoche
+  doit rester de la largeur du texte.
 - `QInputChat` : son `.q-field__control.q-input-chat__control` est en `<style scoped>` (padding
   en shorthand, spécificité + attribut) → les règles globales `--label-inside` perdent ; ajouter
   localement `padding-top: 18px` (14 en dense) pour `filled`.

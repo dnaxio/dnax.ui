@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
+import { labelStyle, useLabelInset } from "../lib/fieldLabel"
 import { useOverlayBack } from "../lib/overlayBack"
 import { placePopover, type PopoverPlacement } from "../lib/datePicker"
 import { useConfigLang } from "../lib/useComponentProps"
@@ -117,7 +118,9 @@ const floatActive = computed(
   () => open.value || props.modelValue !== null || props.stackLabel,
 )
 /** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const controlEl = ref<HTMLElement | null>(null)
 const labelInside = computed(() => props.labelPlacement === "inside")
+const labelInset = useLabelInset(controlEl, { deps: () => [props.labelPlacement, props.dense] })
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
   labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
@@ -271,8 +274,8 @@ onBeforeUnmount(() => {
     <!-- Modes panneau : champ déclencheur -->
     <template v-else>
       <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
-      <div class="q-field__control" @click="openPopup">
-        <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
+      <div ref="controlEl" class="q-field__control" @click="openPopup">
+        <label v-if="label && labelInside" class="q-field__label" :style="labelStyle(labelInset)">{{ label }}</label>
         <Icon :icon="icons.calendarDays" class="q-date-picker__field-icon" aria-hidden="true" />
         <span class="q-select__display" :class="{ 'q-select__display--placeholder': !displayText }">
           {{ displayText || placeholderText }}

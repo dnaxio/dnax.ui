@@ -50,6 +50,7 @@ export interface ChatAction {
 import { computed, nextTick, onMounted, ref, useSlots, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import { cn } from "../lib/utils"
+import { labelStyle, useLabelInset } from "../lib/fieldLabel"
 import { icons } from "../lib/icons"
 import { radiusStyle, useRadius } from "../lib/useComponentProps"
 import type { RadiusProp } from "../lib/useComponentProps"
@@ -236,7 +237,9 @@ const floatActive = computed(
   () => focused.value || value.value !== "" || localFiles.value.length > 0 || props.stackLabel,
 )
 /** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const controlEl = ref<HTMLElement | null>(null)
 const labelInside = computed(() => props.labelPlacement === "inside")
+const labelInset = useLabelInset(controlEl, { deps: () => [props.labelPlacement, props.dense] })
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
   labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
@@ -499,8 +502,8 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
       </slot>
     </div>
 
-    <div class="q-field__control q-input-chat__control" :style="controlStyle">
-      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
+    <div ref="controlEl" class="q-field__control q-input-chat__control" :style="controlStyle">
+      <label v-if="label && labelInside" class="q-field__label" :style="labelStyle(labelInset)">{{ label }}</label>
       <slot name="prepend" />
       <div class="q-input-chat__textarea-wrap">
         <textarea

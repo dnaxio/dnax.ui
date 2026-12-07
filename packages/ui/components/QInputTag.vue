@@ -6,6 +6,7 @@ import { computed, nextTick, ref } from "vue"
 import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
+import { labelStyle, useLabelInset } from "../lib/fieldLabel"
 import { radiusStyle, useRadius } from "../lib/useComponentProps"
 import type { RadiusProp } from "../lib/useComponentProps"
 
@@ -75,6 +76,7 @@ const focused = ref(false)
 const floatActive = computed(() => focused.value || tags.value.length > 0 || props.stackLabel)
 /** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
 const labelInside = computed(() => props.labelPlacement === "inside")
+const labelInset = useLabelInset(controlEl, { deps: () => [props.labelPlacement, props.dense] })
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
   labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
@@ -239,7 +241,7 @@ const fieldClasses = computed(() =>
   <div class="q-input-tag" :class="fieldClasses" :style="roundedStyle">
     <label v-if="label && !labelInside" class="q-field__label-stack">{{ label }}</label>
     <div ref="controlEl" class="q-field__control q-input-tag__control" @click="inputEl?.focus()">
-      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
+      <label v-if="label && labelInside" class="q-field__label" :style="labelStyle(labelInset)">{{ label }}</label>
       <template v-for="(t, i) in tags" :key="`${t}-${i}`">
         <span
           v-if="editing?.index !== i"

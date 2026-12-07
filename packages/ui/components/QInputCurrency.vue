@@ -29,6 +29,7 @@ import {
 } from "../lib/currency"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
+import { labelStyle, useLabelInset } from "../lib/fieldLabel"
 import { radiusStyle, useConfigLang, useRadius } from "../lib/useComponentProps"
 import type { RadiusProp } from "../lib/useComponentProps"
 
@@ -173,7 +174,9 @@ const showClear = computed(
 const hasValue = computed(() => props.modelValue !== null && props.modelValue !== undefined)
 const floatActive = computed(() => focused.value || hasValue.value || props.stackLabel)
 /** Le label vit dans le contrôle (placement `inside`) — `stack-label` ne change que l'état */
+const controlEl = ref<HTMLElement | null>(null)
 const labelInside = computed(() => props.labelPlacement === "inside")
+const labelInset = useLabelInset(controlEl, { deps: () => [props.iconLeft, props.labelPlacement, props.dense] })
 // Le label intérieur sert de placeholder : pas de doublon tant qu'il n'est pas remonté.
 const placeholderText = computed(() =>
   labelInside.value && props.label && !floatActive.value ? undefined : props.placeholder,
@@ -282,8 +285,8 @@ const symbolAfter = computed(() => format.value.symbol !== "" && format.value.po
   <div class="q-input q-input-currency" :class="fieldClasses" :style="roundedStyle">
     <label v-if="label && !labelInside" class="q-field__label-stack" :for="id">{{ label }}</label>
 
-    <div class="q-field__control">
-      <label v-if="label && labelInside" class="q-field__label">{{ label }}</label>
+    <div ref="controlEl" class="q-field__control">
+      <label v-if="label && labelInside" class="q-field__label" :style="labelStyle(labelInset)">{{ label }}</label>
       <slot name="prepend">
         <Icon v-if="iconLeft" :icon="iconLeft" class="q-field__icon" aria-hidden="true" />
       </slot>
