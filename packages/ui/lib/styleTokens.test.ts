@@ -112,7 +112,7 @@ describe("classes de style (composant ↔ CSS)", () => {
       "q-tabs--scroll-end",
       ".q-tabs--arrows.q-tabs--scroll-end .q-tabs__content",
     ],
-    ["components/QTable.vue", "q-table__rows-field", ".q-table__rows-field"],
+    ["components/QTable.vue", "q-table__rows-native", ".q-table__rows-native"],
   ]
 
   for (const [file, className, selector] of CONTRACTS) {
@@ -162,15 +162,20 @@ describe("fondu de défilement des tabs (thème-agnostique)", () => {
 })
 
 describe("pagination de QTable", () => {
-  it("le sélecteur « lignes par page » est un QSelect, pas un `<select>` natif", async () => {
+  it("le sélecteur « lignes par page » est un `<select>` natif stylé, sans QSelect", async () => {
     const vue = await Bun.file(new URL("../components/QTable.vue", import.meta.url)).text()
-    expect({ usesQSelect: vue.includes("<q-select") }).toEqual({ usesQSelect: true })
-    expect({ nativeSelect: /<select\b/.test(vue) }).toEqual({ nativeSelect: false })
+    // Un composant de champ (QSelect) réserve label + hint → footer trop haut et mal aligné.
+    expect({ nativeSelect: /<select\b/.test(vue) }).toEqual({ nativeSelect: true })
+    expect({ usesQSelect: vue.includes("<q-select") }).toEqual({ usesQSelect: false })
+    expect({ class: vue.includes("q-table__rows-native") }).toEqual({ class: true })
+    expect({ styled: css.includes(".q-table__rows-native") }).toEqual({ styled: true })
   })
 
   it("la liste vient de la prop publique `rows-per-page-options` (aucun tableau dérivé)", async () => {
     const vue = await Bun.file(new URL("../components/QTable.vue", import.meta.url)).text()
-    expect({ fromProp: vue.includes(':options="rowsPerPageOptions"') }).toEqual({ fromProp: true })
+    expect({ fromProp: vue.includes('v-for="opt in rowsPerPageOptions"') }).toEqual({
+      fromProp: true,
+    })
     expect({ derived: vue.includes("rowsPerPageChoices") }).toEqual({ derived: false })
   })
 })

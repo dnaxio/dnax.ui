@@ -4109,7 +4109,7 @@ d'où une rangée plus haute que la pagination.
   `--primary`, options colorées pour le dark. Wrappé dans `<label>` (+ texte) pour l'a11y.
 - `QSelect` n'est plus importé par `QTable` ; `rowsPerPageOptionLabel(value: number)` simplifié
   (0 → « All »).
-- Footer : `min-height: 44px` (au lieu de 48), `padding: 6px 16px`, `gap: 6px 12px`,
+Footer : `min-height: 44px` (au lieu de 48), `padding: 6px 16px`, `gap: 6px 12px`,
   `flex-wrap` (mobile), pagination idem.
 - Boutons de nav : **ghost** 30×30 (`border: 0`, hover `rgb(0 0 0 / .06)` / blanc 10 % en dark)
   et icônes `lucide:chevron-left/right` au lieu des glyphes `‹`/`›`.
@@ -4121,5 +4121,11 @@ d'où une rangée plus haute que la pagination.
 **Piège** : ne pas remettre un composant de champ (QSelect/QInput) dans le footer — ses rangées
 (label au-dessus, hint en dessous, hauteur de contrôle) cassent l'alignement et la hauteur.
 
-**Vérif** : build docs EXIT 0 ; `/docs/components/table` → 200, 17 `q-table__rows-native`,
+**Contrat de test renversé** : `lib/styleTokens.test.ts` verrouillait « le sélecteur lignes/page
+est un QSelect, pas un `<select>` natif » (décision précédente). Sur demande explicite de
+l'utilisateur, le test vérifie désormais un `<select>` natif, la classe `q-table__rows-native`
+posée **et** stylée, et l'absence de `<q-select` dans `QTable`. Le contrat de classes pointe sur
+`q-table__rows-native` (l'ancien `q-table__rows-field` est supprimé).
+
+**Vérif** : `bun test lib` → 713 pass / 0 fail ; build docs EXIT 0 ; `/docs/components/table` → 200, 17 `q-table__rows-native`,
 0 `q-table__rows-field`, chevrons SVG dans les boutons ; libellé `1–3 of 5`.
