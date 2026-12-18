@@ -47,6 +47,7 @@ export { default as QCountDown } from "./components/QCountDown.vue"
 export { default as QCountryPicker } from "./components/QCountryPicker.vue"
 export { default as QDataGrid } from "./components/QDataGrid.vue"
 export { default as QDatePicker } from "./components/QDatePicker.vue"
+export { default as QDateTimePicker } from "./components/QDateTimePicker.vue"
 export { default as QDialog } from "./components/QDialog.vue"
 export { default as QDialogContent } from "./components/QDialogContent.vue"
 export { default as QDialogFooter } from "./components/QDialogFooter.vue"
@@ -232,6 +233,19 @@ export type {
   PopoverPlacement,
   PopoverViewport,
 } from "./lib/datePicker"
+export {
+  pad2,
+  normalizeTimeParts,
+  timePartsOf,
+  mergeDateTime,
+  startOfDay,
+  timeStepValues,
+  hourValues,
+  minuteValues,
+  secondValues,
+  formatDateTime,
+} from "./lib/dateTimePicker"
+export type { TimeParts, DateTimeFormatOptions } from "./lib/dateTimePicker"
 export { DEFAULT_LAYOUT_VIEW, parseView, qLayoutKey } from "./lib/layout"
 export type { LayoutView, LayoutZone, LayoutZonePlacement, QLayoutContext } from "./lib/layout"
 export { vRipple } from "./lib/ripple"

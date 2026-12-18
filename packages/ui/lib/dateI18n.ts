@@ -16,6 +16,12 @@ export type DateUiKey =
   | "selectDate"
   | "clear"
   | "close"
+  | "selectDateTime"
+  | "hours"
+  | "minutes"
+  | "seconds"
+  | "done"
+  | "now"
 
 const DATE_UI: Record<QAppLang, Record<DateUiKey, string>> = {
   en: {
@@ -28,6 +34,12 @@ const DATE_UI: Record<QAppLang, Record<DateUiKey, string>> = {
     selectDate: "Select a date",
     clear: "Clear",
     close: "Close",
+    selectDateTime: "Select a date and time",
+    hours: "Hours",
+    minutes: "Minutes",
+    seconds: "Seconds",
+    done: "Done",
+    now: "Now",
   },
   fr: {
     today: "Aujourd'hui",
@@ -39,6 +51,12 @@ const DATE_UI: Record<QAppLang, Record<DateUiKey, string>> = {
     selectDate: "Sélectionner une date",
     clear: "Effacer",
     close: "Fermer",
+    selectDateTime: "Sélectionner une date et une heure",
+    hours: "Heures",
+    minutes: "Minutes",
+    seconds: "Secondes",
+    done: "OK",
+    now: "Maintenant",
   },
 }
 

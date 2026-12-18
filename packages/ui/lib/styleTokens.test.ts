@@ -113,6 +113,9 @@ describe("classes de style (composant ↔ CSS)", () => {
       ".q-tabs--arrows.q-tabs--scroll-end .q-tabs__content",
     ],
     ["components/QTable.vue", "q-table__rows-native", ".q-table__rows-native"],
+    ["components/internal/QTimeRow.vue", "q-datetime-picker__select", ".q-datetime-picker__select"],
+    ["components/internal/QTimeRow.vue", "q-datetime-picker__time", ".q-datetime-picker__time"],
+    ["components/QDateTimePicker.vue", "q-datetime-picker__done", ".q-datetime-picker__done"],
   ]
 
   for (const [file, className, selector] of CONTRACTS) {

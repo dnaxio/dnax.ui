@@ -4686,3 +4686,79 @@ panneau sombre. Idem pour les survols/bordures pensés pour le clair (noir trans
 
 **Vérif** : `bun test packages/ui/lib` → 864 pass ; build : le CSS de prod contient
 `.q-date-calendar__weekday{…color:var(--muted-foreground,#0000008c)…}`.
+
+## QDateTimePicker — QDatePicker + heures / minutes / secondes — 2026-12-18
+
+Demande : « en te référant à q-date-picker créer qdatetime picker, les mêmes éléments
+jusque-là, on peut ajouter les heures, min, et ss, et la possibilité de désactiver les
+secondes ».
+
+- **Nom** : `QDateTimePicker.vue` → tag auto-importé `<q-date-time-picker>` (kebab du
+  PascalCase, comme QDatePicker→q-date-picker ; pas de `<q-datetime-picker>`).
+- **`lib/dateTimePicker.ts`** (pur, 19 tests — `lib/dateTimePicker.test.ts`) :
+  `TimeParts` {h,m,s}, `pad2`, `normalizeTimeParts(parts, withSeconds)` (borne 0–23 /
+  0–59 ; s toujours 0 si withSeconds false), `timePartsOf(date|null)`,
+  `mergeDateTime(day, parts, withSeconds)` (nouveau Date, ne mute pas `day`),
+  `startOfDay`, `timeStepValues(count, step, current)` (+ valeur courante hors pas
+  ajoutée pour le `<select>`), `hourValues/minuteValues/secondValues`,
+  `formatDateTime(date, {locale, withSeconds})` (Intl, hourCycle h23 → « Dec 18, 2026
+  at 14:30 » / « 18 déc. 2026 à 14:30 »).
+- **`lib/dateI18n.ts`** : nouveaux libellés `selectDateTime`, `hours`, `minutes`,
+  `seconds`, `done` (OK), `now` (en/fr).
+- **`components/internal/QTimeRow.vue`** (non exporté) : rangée
+  `q-datetime-picker__time` — 3 `<select class="q-datetime-picker__select">`
+  (heures / minutes / secondes si `showSeconds`) avec `option :selected` (SSR
+  déterministe), séparateurs `:` (`__sep`), bouton `__now` si `nowBtn`. Émet
+  `change(part, value)` / `now`.
+- **`components/QDateTimePicker.vue`** : copie de QDatePicker (mêmes 5 modes, mêmes
+  classes de panneau `q-date-picker__overlay/__sheet/__sheet-body` réutilisées) +
+  props `withSeconds` (défaut **true** — « désactiver » = `:with-seconds="false"`),
+  `hourStep`, `minuteStep` (secondes au même pas que les minutes, comme QTime),
+  `nowBtn` (date+heure = maintenant), icône de champ `icons.calendarClock`
+  (`lucide:calendar-clock` ajouté à `lib/icons.ts` → iconSet régénéré, 80 icônes).
+  - `time` = `normalizeTimeParts(timePartsOf(modelValue), withSeconds)`.
+  - `onSelect(day)` → `mergeDateTime(day, time)` — **ne ferme pas le panneau** en mode
+    panneau (l'heure reste à régler) ; `onTimeChange(part, v)` → même jour (ou
+    aujourd'hui si null) + nouvelle heure ; `onNow` → maintenant.
+  - **Bouton OK** (`.q-datetime-picker__done`, `labels.done`) en pied du corps des modes
+    panneau (popover compris) → `closePopup()` ; Échap / clic extérieur / backdrop
+    ferment aussi. Titre par défaut : `labels.selectDateTime`.
+  - `todayBtn` réutilise le raccourci du calendrier (garde l'heure courante).
+  - Styles : bloc `/* ===== QDateTimePicker ===== */` avant QCountryPicker dans
+    `main.css` (rangée, selects natifs, séparateur, now, footer, done, dark) ;
+    `.q-date-calendar:has(.q-date-calendar__footer) + .q-datetime-picker__time` retire
+    le double filet.
+- **Exports** : générateur (QDateTimePicker) + lib dateTimePicker dans le bloc manuel.
+- **Docs** : `4.components/date-time-picker.md` (6 démos : inline, popover, sheet,
+  no-seconds, steps, modal) + `DnaxDemoDateTimePicker.vue` ; lien depuis la page
+  date-picker. Contrats `styleTokens.test.ts` : `q-datetime-picker__select/time/done`.
+- **Vérif** : `bun test packages/ui/lib` → 886 pass / 0 fail ; SSR dev : page 200
+  (calendrier + 3 selects, aria-label Hours, API avec withSeconds/hourStep/minuteStep/
+  nowBtn) ; build `bun run generate` exit 0 (page + llms.txt).
+
+## $q.dialog / $q.bottomSheet — composant réactif + listeners legacy — 2026-12-18
+
+Trois avertissements Vue signalés côté mobile (PAAOFF) au lancement d'un `$q.dialog` :
+
+1. **« Vue received a Component that was made a reactive object »** (DeviceRequestDialog) —
+   la pile `dialogs` (et `bottomSheets`) de `lib/q.ts` est un `ref([])` **profond** :
+   `ctrl._opts.component` devenait un Proxy réactif du SFC. **Fix** : `rawComponent()`
+   (`markRaw` pour un composant, chaîne laissée telle quelle) appliqué dans `openDialog`
+   et `openBottomSheet` (`_opts: { ...opts, component: rawComponent(opts.component) }`).
+2. **« Extraneous non-emits event listeners (ok, cancel, dismiss, close) »** —
+   `QDialogHost` / `QBottomSheetHost` posaient les 4 listeners legacy sur le composant
+   rendu ; s'il ne les déclare pas (`emits`), ils tombent dans ses attrs de repli et,
+   sa racine (`QDialog` / `QBottomSheet`) rendant un fragment, Vue avertit.
+   **Fix** : `declaredEmits` (lit `component.emits`, tableau ou objet) + `innerProps`
+   computed — on ne pose `onOk/onCancel/onDismiss/onClose` que si déclarés (DemoShareSheet
+   déclare ok/cancel/dismiss → il reçoit toujours ses listeners).
+   Les props passent par `v-bind="innerProps"` (fusion `componentProps` + listeners).
+3. **`onBeforeUnmount is called when there is no active component instance`** —
+   `mobile/app/composables/useConnectivity.ts` (PAAOFF) : `onBeforeUnmount` était appelé
+   **après les `await`** dans `onMounted`. **Fix** (côté mobile) : le nettoyage est stocké
+   dans `cleanup` et `onBeforeUnmount` est déclaré au setup ; le listener Capacitor
+   `Network` est retiré aussi.
+
+**Vérif** : `bun test packages/ui/lib` → 886 pass ; les 2 hosts compilent (compiler-sfc) ;
+les fixes dnax.ui demandent une nouvelle version de `@dnax/ui` pour atteindre le mobile
+(installé en 0.1.2 depuis npm, pas lié au workspace).

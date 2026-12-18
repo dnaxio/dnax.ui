@@ -14,6 +14,8 @@ A date selector with five display modes. **`<q-date-picker>`** binds a `Date` (o
 `popover` / `sheet` / `modal` / `dialog` show a field trigger that opens a panel:
 anchored to the field, a bottom sheet, a centered dialog or a fullscreen panel.
 
+> Need a date **and** a time? See [Date Time Picker](/docs/components/date-time-picker).
+
 ## Inline
 
 The calendar is rendered directly in the page — no field, no overlay. Useful for

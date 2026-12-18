@@ -7,6 +7,7 @@ export const icons = {
   arrowUp: "lucide:arrow-up",
   arrowUpDown: "lucide:arrow-up-down",
   calendarDays: "lucide:calendar-days",
+  calendarClock: "lucide:calendar-clock",
   check: "lucide:check",
   chevronDown: "lucide:chevron-down",
   chevronLeft: "lucide:chevron-left",

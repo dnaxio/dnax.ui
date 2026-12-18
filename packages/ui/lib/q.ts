@@ -5,7 +5,7 @@
 //   app.use(QPlugin)  →  accès $q via this.$q / getCurrentInstance().proxy.$q
 // ou import direct :
 //   import { $q } from "@dnax/ui"  →  $q.dialog.open(...)
-import { inject, ref } from "vue"
+import { inject, markRaw, ref } from "vue"
 import { h } from "vue"
 import type { App, Component, InjectionKey, Ref } from "vue"
 import { toast } from "vue-sonner"
@@ -84,10 +84,18 @@ export function useDialogPluginComponent() {
 // — Pile de dialogues (singleton module-level, client-side) —
 const dialogs: Ref<DialogController[]> = ref([])
 
+/**
+ * Composant d'un contrôleur : la pile est un `ref` **profond** → sans `markRaw`, Vue
+ * enrobe le SFC d'un Proxy réactif (avertissement « Component that was made a reactive
+ * object »). Les noms de composants globaux (`string`) passent tels quels.
+ */
+const rawComponent = (component: Component | string): Component | string =>
+  typeof component === "string" ? component : markRaw(component)
+
 function openDialog(opts: DialogOptions): DialogController {
   const ctrl: DialogController = {
     _resolvers: {},
-    _opts: opts,
+    _opts: { ...opts, component: rawComponent(opts.component) },
     onOK(cb) {
       ctrl._resolvers.ok = cb
       return ctrl
@@ -188,7 +196,7 @@ const bottomSheets: Ref<BottomSheetController[]> = ref([])
 function openBottomSheet(opts: BottomSheetOptions): BottomSheetController {
   const ctrl: BottomSheetController = {
     _resolvers: {},
-    _opts: opts,
+    _opts: { ...opts, component: rawComponent(opts.component) },
     onOK(cb) {
       ctrl._resolvers.ok = cb
       return ctrl
