@@ -152,6 +152,25 @@ camera is open.
 permission. In video mode the microphone is requested too (`audio` defaults to `true`).
 If a browser cannot record any of the known MIME types, the browser default is used.
 
-## API
+## $q.camera — programmatic camera
+
+The camera can also be opened from code with the `$q.camera` plugin — see
+[Camera ($q.camera)](/docs/plugins/camera) for the options and callbacks. It is rendered
+by **`<q-camera-provider>`**, included automatically by the outermost
+`<q-config-provider>` (so in a Vue/Nuxt app there is nothing to mount). Standalone — without
+`QConfigProvider` — wrap the app content in `<q-camera-provider>`: it keeps the stack of
+cameras opened with `$q.camera.open()` and renders one `<q-camera>` per entry.
+
+```vue
+<q-camera-provider>
+  <NuxtPage />
+</q-camera-provider>
+```
+
+### API — QCameraProvider
+
+<dnax-api name="QCameraProvider"></dnax-api>
+
+## API — QCamera
 
 <dnax-api name="QCamera"></dnax-api>

@@ -121,6 +121,18 @@ The gesture is disabled while `persistent` is set.
 ```
 ::
 
+### Radius
+
+The two top corners follow **`--q-radius`** from `<q-config-provider>` (the same
+`componentProps.default.radius` / `componentProps.QActionSheet.radius` that drives
+cards), or the component's own `radius` prop (`true` = md, or
+`none | xs | sm | md | lg`). With no radius configured the panel keeps its default
+16px iOS rounding.
+
+```vue
+<q-action-sheet v-model="open" radius="sm" :options="options" />
+```
+
 ### API
 
 <dnax-api name="QActionSheet"></dnax-api>

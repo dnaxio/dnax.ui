@@ -23,6 +23,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import { colorValue } from "../lib/colors"
 import { useOverlayBack } from "../lib/overlayBack"
+import { radiusStyleNative, useRadius } from "../lib/useComponentProps"
+import type { RadiusProp } from "../lib/useComponentProps"
 
 interface Props {
   /** Ouvert (v-model) */
@@ -40,6 +42,10 @@ interface Props {
   swipeable?: boolean
   /** Seuil de drag (px) au-delà duquel on ferme (avec `swipeable`) */
   dragThreshold?: number
+  /** Coins hauts arrondis : true = md, ou échelle none|xs|sm|md|lg.
+   *  Défaut : le radius global de q-config-provider (componentProps) s'il existe,
+   *  sinon 16px (forme iOS du panneau). */
+  radius?: RadiusProp
   dark?: boolean
 }
 
@@ -117,11 +123,19 @@ let currentDy = 0
 let suppressClick = false
 
 const panelClasses = computed(() => [
-  "q-action-sheet__panel",
   props.dark && "q-action-sheet__panel--dark",
   props.swipeable && "q-action-sheet__panel--swipeable",
   dragging.value && "q-action-sheet__panel--dragging",
 ])
+
+// radius : prop explicite > composantProps.QActionSheet.radius > componentProps.default.radius
+// (le radius du q-config-provider, comme QCard/QDialog). Sans valeur → 16px par défaut
+// (le CSS), pour garder la forme iOS du panneau.
+const effectiveRadius = useRadius("QActionSheet", () => props.radius)
+const roundedStyle = computed<Record<string, string> | undefined>(() => {
+  const style = radiusStyleNative(effectiveRadius.value)
+  return style ? { "--q-action-sheet-radius": style["--q-radius"]! } : undefined
+})
 
 const onPanelDown = (e: PointerEvent) => {
   if (!props.swipeable || props.persistent || !open.value) return
@@ -190,6 +204,7 @@ const onPanelClickCapture = (e: MouseEvent) => {
           ref="panelRef"
           class="q-action-sheet__panel"
           :class="panelClasses"
+          :style="roundedStyle"
           role="dialog"
           aria-modal="true"
           @click.stop

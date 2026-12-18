@@ -4592,3 +4592,97 @@ left), Right (drag right), Standard (drag down) — qui ouvrent tous le même `<
 avec `position` dynamique (`swipePos`), `swipeable`, titre/description par position et
 un log `hide (bottom|…)`. Le snippet de la doc montre le `:position` dynamique.
 Vérifié en dev (SSR : demo-swipe__buttons + 5 libellés) et dans le build.
+
+## Camera — pages docs fusionnées (camera-provider supprimé) — 2026-12-18
+
+Demande : « camera-provider doit être dans camera, pas besoin de deux pages ».
+`4.components/camera-provider.md` supprimé ; son contenu (rôle du provider, montage
+autonome, exemple `<q-camera-provider>`) vit en section **« $q.camera — programmatic
+camera »** de `4.components/camera.md`, avec son bloc d'API `<dnax-api
+name="QCameraProvider">` à la suite (`API — QCameraProvider`, puis `API — QCamera`).
+Le lien vers `/docs/plugins/camera` reste. Vérifié en dev + build : plus de route
+`/docs/components/camera-provider` (404), plus de ligne dans llms.txt, la page camera
+rend les 2 tables API.
+
+## Doc — thème par défaut : sombre + palette zinc (comme ui-thing) — 2026-12-18
+
+Demande : « le thème par défaut doit être dark avec la color zinc de uithing par défaut ».
+
+- **`docui/app/app.config.ts`** : `docd.ui.colorMode: "dark"` → la layer Docd force
+  `nuxt.options.colorMode = { preference: "dark", fallback: "dark" }` (module `config`)
+  et le middleware global `colorMode.global.ts` pose `to.meta.colorMode = "dark"` →
+  `data-color-mode-forced="dark"` sur `<html>` (le script inline de @nuxtjs/color-mode
+  ajoute la classe `dark` avant le premier paint).
+- **`docui/nuxt.config.ts`** : `app.head.htmlAttrs.class: "theme-zinc"` → la classe de
+  thème Docd est posée dès le SSR. (Docd n'applique `theme-*` qu'au montage client :
+  `theme-restore.client.ts` depuis `localStorage` ou le customizer — sinon le `:root`
+  de `tailwind.css` sert, proche de zinc mais pas exactement : `--ring`, `--chart-*`…)
+- Les tokens zinc sombre viennent de `theme.css` de Docd (`.theme-zinc.dark`) :
+  `--background: oklch(0.141 0.005 285.823)`, `--card: oklch(0.21 0.006 285.885)`, etc.
+  Le toggler de Docd continue de fonctionner (il bascule la classe `dark` à la main).
+
+**Vérif** : dev + build → `<html class="theme-zinc" data-color-mode-forced="dark">`,
+script inline color-mode présent (`r = forced → "dark"`), `theme-zinc.dark` dans le CSS
+du bundle.
+
+## QActionSheet — mode sombre (classe `.dark`) manquant dans le CSS — 2026-12-18
+
+Bug signalé : « qaction sheet ne bénéficie pas du mode dark, il reste toujours en light ».
+
+**Cause** : `styles/main.css` ne stylait QActionSheet que via son modificateur
+`.q-action-sheet__panel--dark` (prop `dark`), jamais via la classe `.dark` posée sur
+`<html>` par QConfigProvider / le colorMode de la doc — contrairement à dialog, bottom
+sheet, select… (groupe `.dark .q-… { background: var(--card); color: var(--foreground) }`).
+Le panneau restait donc blanc (`#fff` en dur) en thème sombre.
+
+**Correctif** (bloc QActionSheet de `main.css`, aucune API changée) :
+- `.dark .q-action-sheet__panel { background-color: var(--card); color: var(--foreground); }`
+- `.dark .q-action-sheet__panel .q-action-sheet__title` (blanc 55 %) et `__handle-bar`
+  (blanc 30 %) — ajoutés aux sélecteurs `--dark` existants ;
+- `__options` et `__cancel` → `rgb(255 255 255 / 0.08)`, `__option:hover` 8 %,
+  `__cancel:hover` 14 % (mêmes valeurs que `--dark`).
+- Au passage : `panelClasses` ne répète plus `q-action-sheet__panel` (le template porte
+  déjà la classe → `class="… q-action-sheet__panel q-action-sheet__panel"`).
+
+**Vérif** : `bun test packages/ui/lib` → 864 pass ; CSS du build :
+`.dark .q-action-sheet__panel{background-color:var(--card);color:var(--foreground)}`.
+
+## QActionSheet — radius : suit le `q-config-provider` (+ prop `radius`) — 2026-12-18
+
+Suite du correctif dark. Le panneau avait `border-radius: 16px 16px 0 0` en dur : il
+ignorait le radius configuré dans `q-config-provider` (contrairement à QCard/QDialog qui
+passent par `useRadius`).
+
+- `QActionSheet.vue` : prop `radius?: RadiusProp` (true = md ; échelle
+  none|xs|sm|md|lg). `effectiveRadius = useRadius("QActionSheet", () => props.radius)` →
+  prop > `componentProps.QActionSheet.radius` > `componentProps.default.radius`
+  (= le radius « des cards »). `radiusStyleNative(effectiveRadius)` → posé inline en
+  `--q-action-sheet-radius` sur le panneau. Sans valeur → pas de style inline → CSS 16px
+  (forme iOS conservée par défaut).
+- `main.css` : `.q-action-sheet__panel { border-radius:
+  var(--q-action-sheet-radius, 16px) var(--q-action-sheet-radius, 16px) 0 0; }`.
+- `4.components/action-sheet.md` : section « Radius » ajoutée.
+- Vérif : 864 tests pass ; SSR page action-sheet 200 (prop `radius` dans l'API, section
+  rendue) ; CSS de prod : `border-radius:var(--q-action-sheet-radius,16px) …`.
+
+## QDatePicker — jours de la semaine illisibles en mode sombre — 2026-12-18
+
+Bug signalé (capture) : « en mode dark j'ai des textes en noir pour q-date ».
+
+**Cause** : `.q-date-calendar__weekday { color: rgb(0 0 0 / 0.55) }` en dur dans
+`styles/main.css`, sans règle `.dark` — le libellé « Mon Tue Wed… » restait noir sur le
+panneau sombre. Idem pour les survols/bordures pensés pour le clair (noir translucide
+`rgb(0 0 0 / .06)` / `.08`) : invisibles en sombre.
+
+**Correctif** (`styles/main.css`) :
+- `.q-date-calendar__weekday` → `color: var(--muted-foreground, rgb(0 0 0 / 0.55))`
+  (token : blanc translucide en sombre, gris en clair).
+- Bloc `.dark` ajouté avant QCountryPicker : bordures `__sheet-header` /
+  `__calendar__footer` → `rgb(255 255 255 / 0.1)` ; survols (nav-label button / open,
+  nav-btn, picker-month, day:hover:not(:disabled), sheet-close) →
+  `rgb(255 255 255 / 0.08)` ; `__today:hover` → `0.06`.
+- Le panneau sombre lui-même était déjà couvert (`.dark .q-date-picker__sheet` dans le
+  groupe « Surfaces des composants » → `--card` / `--foreground`).
+
+**Vérif** : `bun test packages/ui/lib` → 864 pass ; build : le CSS de prod contient
+`.q-date-calendar__weekday{…color:var(--muted-foreground,#0000008c)…}`.

@@ -12,6 +12,15 @@ export default defineNuxtConfig({
     },
   },
   extends: ["@baybreezy/docd"],
+  // Thème par défaut : sombre (docd.ui.colorMode = "dark" dans app.config.ts) + palette
+  // zinc. Docd n'ajoute la classe `theme-*` qu'au montage client (customizer / plugin
+  // theme-restore depuis localStorage) → on pose `theme-zinc` dans le HTML dès le SSR
+  // pour que le premier rendu soit déjà en zinc (le customizer remplace la classe à chaud).
+  app: {
+    head: {
+      htmlAttrs: { class: "theme-zinc" },
+    },
+  },
   // @dnax/ui est un *module* Nuxt (pas une layer) : son entrée racine est le
   // barrel runtime (index.ts → *.vue), que Node ne peut pas importer.
   // L'ajouter à `extends` fait charger packages/ui/index.ts par Node →
