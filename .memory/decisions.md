@@ -4582,3 +4582,13 @@ aperçus `apps/docs/public/previews/kpi*.jpg`.
 **Vérif** : `bun test packages/ui/lib` → 864 pass / 0 fail ; SSR dev curl (arrêté) :
 `/docs/components/pki` → 200 (q-pki×250, tons good/bad/neutral/flat, badge + flèche,
 chemins d'icône rendus, `12480 → 12,480`) ; build `bun run generate` exit 0 (page + llms.txt).
+
+## Dialog — démo `swipe` étoffée : un exemple par position — 2026-12-18
+
+La section « Swipe to dismiss » existait déjà dans `4.components/dialog.md` (démo
+`demo="swipe"` de `DnaxDemoDialog.vue`) mais ne montrait qu'un seul cas (position
+bottom). Elle est passée à **5 boutons** — Bottom (drag down), Top (drag up), Left (drag
+left), Right (drag right), Standard (drag down) — qui ouvrent tous le même `<q-dialog>`
+avec `position` dynamique (`swipePos`), `swipeable`, titre/description par position et
+un log `hide (bottom|…)`. Le snippet de la doc montre le `:position` dynamique.
+Vérifié en dev (SSR : demo-swipe__buttons + 5 libellés) et dans le build.

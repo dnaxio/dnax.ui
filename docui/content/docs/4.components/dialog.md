@@ -180,15 +180,27 @@ The gesture is disabled while `persistent` is set.
 import { ref } from "vue"
 
 const open = ref(false)
+const position = ref<"bottom" | "top" | "left" | "right" | "standard">("bottom")
+
+const openAt = (p: typeof position.value) => {
+  position.value = p
+  open.value = true
+}
 </script>
 
 <template>
-  <q-btn outline label="Swipeable bottom dialog" @click="open = true" />
+  <q-btn outline label="Bottom" @click="openAt('bottom')" />
+  <q-btn outline label="Top" @click="openAt('top')" />
+  <q-btn outline label="Left" @click="openAt('left')" />
+  <q-btn outline label="Right" @click="openAt('right')" />
 
-  <q-dialog v-model="open" position="bottom" swipeable>
-    <q-dialog-header title="Swipe down to dismiss" description="Drag the handle at the top edge" />
+  <q-dialog v-model="open" :position="position" swipeable>
+    <q-dialog-header title="Swipe to dismiss" description="Drag the handle towards the edge the dialog comes from" />
     <q-dialog-content>
-      <p>Swipe the handle down to close the dialog.</p>
+      <p>
+        The swipe direction follows position: down (bottom / standard), up (top),
+        left (left), right (right).
+      </p>
     </q-dialog-content>
   </q-dialog>
 </template>

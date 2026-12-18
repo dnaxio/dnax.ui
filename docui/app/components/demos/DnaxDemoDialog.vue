@@ -11,8 +11,33 @@ defineProps<{
 const open = ref(false)
 const openConfirm = ref(false)
 const openBottom = ref(false)
-const openSwipe = ref(false)
+const swipeOpen = ref(false)
+const swipePos = ref<"standard" | "top" | "bottom" | "left" | "right">("bottom")
 const swipeLast = ref("")
+
+const swipePositions = [
+  { value: "bottom", label: "Bottom — drag down", hint: "Handle at the top edge" },
+  { value: "top", label: "Top — drag up", hint: "Handle at the bottom edge" },
+  { value: "left", label: "Left — drag left", hint: "Handle on the right edge" },
+  { value: "right", label: "Right — drag right", hint: "Handle on the left edge" },
+  { value: "standard", label: "Standard — drag down", hint: "Handle at the top of the panel" },
+] as const
+
+const openSwipeAt = (pos: (typeof swipePositions)[number]["value"]) => {
+  swipePos.value = pos
+  swipeOpen.value = true
+}
+
+const swipeTitle = () =>
+  swipePos.value === "top"
+    ? "Swipe up to dismiss"
+    : swipePos.value === "left"
+      ? "Swipe left to dismiss"
+      : swipePos.value === "right"
+        ? "Swipe right to dismiss"
+        : "Swipe down to dismiss"
+
+const swipeHint = () => swipePositions.find((p) => p.value === swipePos.value)?.hint ?? ""
 const openT = ref(false)
 const openMax = ref(false)
 const openMaxT = ref(false)
@@ -124,22 +149,42 @@ const scrollParagraphs = Array.from({ length: 12 }, (_, i) => {
   </template>
 
   <template v-else-if="demo === 'swipe'">
-    <q-btn outline label="Swipeable bottom dialog" @click="openSwipe = true" />
-    <p v-if="swipeLast" class="demo-dialog-log">Last event: <code>{{ swipeLast }}</code></p>
-
-    <q-dialog v-model="openSwipe" position="bottom" swipeable @hide="swipeLast = 'hide'">
-      <q-dialog-header title="Swipe down to dismiss" description="Drag the handle at the top edge" />
-      <div class="demo-dialog-body">
-        <p class="demo-p">
-          With <code>swipeable</code>, a grab handle appears on the inner edge of the panel.
-          Drag it towards the edge the dialog comes from: the panel follows the pointer and
-          closes past <code>drag-threshold</code> (80 px by default) — otherwise it springs
-          back. The direction follows <code>position</code>: down for
-          <code>bottom</code>/<code>standard</code>, up for <code>top</code>, left for
-          <code>left</code>, right for <code>right</code>.
-        </p>
+    <div class="demo-swipe">
+      <div class="demo-swipe__buttons">
+        <q-btn
+          v-for="p in swipePositions"
+          :key="p.value"
+          outline
+          no-caps
+          size="sm"
+          :label="p.label"
+          @click="openSwipeAt(p.value)"
+        />
       </div>
-    </q-dialog>
+      <p v-if="swipeLast" class="demo-dialog-log">Last event: <code>{{ swipeLast }}</code></p>
+
+      <q-dialog
+        v-model="swipeOpen"
+        :position="swipePos"
+        swipeable
+        @hide="swipeLast = `hide (${swipePos})`"
+      >
+        <q-dialog-header :title="swipeTitle()" :description="swipeHint()" />
+        <div class="demo-dialog-body">
+          <p class="demo-p">
+            With <code>swipeable</code>, a grab handle appears on the inner edge of the panel.
+            Drag it towards the edge the dialog comes from: the panel follows the pointer and
+            closes past <code>drag-threshold</code> (80 px by default) — otherwise it springs
+            back. The direction follows <code>position</code>: down for
+            <code>bottom</code>/<code>standard</code>, up for <code>top</code>, left for
+            <code>left</code>, right for <code>right</code>.
+          </p>
+        </div>
+        <q-dialog-footer>
+          <q-btn flat label="Close" @click="swipeOpen = false" />
+        </q-dialog-footer>
+      </q-dialog>
+    </div>
   </template>
 
   <template v-else-if="demo === 'maximized'">
@@ -253,5 +298,13 @@ const scrollParagraphs = Array.from({ length: 12 }, (_, i) => {
 .demo-btn--active {
   background: rgb(25 118 210 / 0.12);
   border-radius: 8px;
+}
+.demo-swipe {
+  width: 100%;
+}
+.demo-swipe__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 </style>

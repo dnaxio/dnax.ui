@@ -2001,3 +2001,14 @@ En listant `node_modules/@iconify-json` avec
 `existsSync(join(dir, entry.name, "icons.json"))` (`listIconCollectionPrefixes`,
 `lib/iconSetScrape.ts`, testé avec un symlink réel). Même méfiance pour tout scan de
 `node_modules` dans du code Node.
+
+## Badge de version de la landing doc — recopié à la main — 2026-12-18
+
+`filename: docui/content/index.md`
+
+Le badge « vX.Y.Z » du header de la landing (`::landing-hero` → `badge.label`) est
+écrit **en dur** dans le frontmatter (`label: v0.1.1`), la layer Docd n'y injecte aucune
+version. Il est resté à `v0.0.35` après le bump du paquet.
+
+**Règle** : à chaque bump de `packages/ui/package.json`, mettre à jour
+`docui/content/index.md` (`badge.label`). Un commentaire le rappelle dans le frontmatter.
