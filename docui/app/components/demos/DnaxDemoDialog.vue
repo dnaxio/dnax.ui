@@ -5,12 +5,14 @@ import { ref } from "vue"
 
 defineProps<{
   /** Identifiant de la démo à afficher */
-  demo: "simple" | "header-footer" | "transitions" | "position" | "maximized" | "maximized-transitions" | "content" | "trigger"
+  demo: "simple" | "header-footer" | "transitions" | "position" | "swipe" | "maximized" | "maximized-transitions" | "content" | "trigger"
 }>()
 
 const open = ref(false)
 const openConfirm = ref(false)
 const openBottom = ref(false)
+const openSwipe = ref(false)
+const swipeLast = ref("")
 const openT = ref(false)
 const openMax = ref(false)
 const openMaxT = ref(false)
@@ -116,6 +118,25 @@ const scrollParagraphs = Array.from({ length: 12 }, (_, i) => {
           <code>position</code> accepts <code>standard | top | right | bottom | left</code>;
           the transition follows the position automatically unless <code>transition</code>
           overrides it (<code>fade | zoom | slide-up | …</code>).
+        </p>
+      </div>
+    </q-dialog>
+  </template>
+
+  <template v-else-if="demo === 'swipe'">
+    <q-btn outline label="Swipeable bottom dialog" @click="openSwipe = true" />
+    <p v-if="swipeLast" class="demo-dialog-log">Last event: <code>{{ swipeLast }}</code></p>
+
+    <q-dialog v-model="openSwipe" position="bottom" swipeable @hide="swipeLast = 'hide'">
+      <q-dialog-header title="Swipe down to dismiss" description="Drag the handle at the top edge" />
+      <div class="demo-dialog-body">
+        <p class="demo-p">
+          With <code>swipeable</code>, a grab handle appears on the inner edge of the panel.
+          Drag it towards the edge the dialog comes from: the panel follows the pointer and
+          closes past <code>drag-threshold</code> (80 px by default) — otherwise it springs
+          back. The direction follows <code>position</code>: down for
+          <code>bottom</code>/<code>standard</code>, up for <code>top</code>, left for
+          <code>left</code>, right for <code>right</code>.
         </p>
       </div>
     </q-dialog>

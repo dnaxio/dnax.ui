@@ -5,11 +5,13 @@ import { ref } from "vue"
 
 defineProps<{
   /** Identifiant de la démo à afficher */
-  demo: "options" | "events"
+  demo: "options" | "events" | "swipe"
 }>()
 
 const open = ref(false)
 const openPlan = ref(false)
+const openSwipe = ref(false)
+const swipeLast = ref("")
 const result = ref("")
 const last = ref("")
 
@@ -56,6 +58,20 @@ const onSelect = (value: any) => {
       @cancel="last = 'cancel'"
     />
     <p v-if="last" class="demo-action-result">Last event: <code>{{ last }}</code></p>
+  </div>
+
+  <div v-else-if="demo === 'swipe'" class="demo-action">
+    <q-btn color="primary" icon="lucide:hand" label="Open swipeable sheet" @click="openSwipe = true" />
+
+    <q-action-sheet
+      v-model="openSwipe"
+      title="Swipe down to dismiss"
+      swipeable
+      :options="shareOptions"
+      @select="swipeLast = 'select: ' + $event"
+      @cancel="swipeLast = 'cancel'"
+    />
+    <p v-if="swipeLast" class="demo-action-result">Last event: <code>{{ swipeLast }}</code></p>
   </div>
 </template>
 

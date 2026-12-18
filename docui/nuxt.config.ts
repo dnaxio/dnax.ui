@@ -17,6 +17,13 @@ export default defineNuxtConfig({
   // L'ajouter à `extends` fait charger packages/ui/index.ts par Node →
   // « Unknown file extension ".vue" ».
   modules: ["@dnax/ui", "./scripts/dnax-ui-meta"],
+  // @nuxt/icon (via la layer Docd) détecte tous les `@iconify-json/*` installés et
+  // les met dans son bundle serveur. Les 11 collections de démo (~55 Mo) ne servent
+  // nul part ici : @dnax/ui embarque lui-même les icônes utilisées (sous-ensemble
+  // par préfixe). On limite son bundle à `lucide` (les icônes de la chrome Docd).
+  icon: {
+    serverBundle: { collections: ["lucide"] },
+  },
   // Composants locaux (blocs API + démos MDC) : noms plats, sans préfixe de dossier.
   components: [{ path: "~/components", pathPrefix: false }],
   css: ["~/assets/css/main.css"],

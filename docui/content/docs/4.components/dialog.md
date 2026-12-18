@@ -161,6 +161,40 @@ const openBottom = ref(false)
 ```
 ::
 
+### Swipe to dismiss
+
+Add `swipeable` to close the dialog by dragging it towards the edge it comes from. A
+grab handle appears on the inner edge of the panel — top for `bottom` / `standard`
+(drag down), bottom for `top` (drag up), right edge for `left` (drag left), left edge
+for `right` (drag right). The panel follows the pointer and closes past
+`drag-threshold` (px, 80 by default); released short of it, the panel springs back.
+The gesture is disabled while `persistent` is set.
+
+::prose-show-case
+<dnax-demo-dialog demo="swipe"></dnax-demo-dialog>
+
+#code
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue"
+
+const open = ref(false)
+</script>
+
+<template>
+  <q-btn outline label="Swipeable bottom dialog" @click="open = true" />
+
+  <q-dialog v-model="open" position="bottom" swipeable>
+    <q-dialog-header title="Swipe down to dismiss" description="Drag the handle at the top edge" />
+    <q-dialog-content>
+      <p>Swipe the handle down to close the dialog.</p>
+    </q-dialog-content>
+  </q-dialog>
+</template>
+```
+::
+
 ### Maximized (fullscreen)
 
 ::prose-show-case

@@ -9,7 +9,8 @@ import { colorValue } from "../lib/colors"
 const SIZE_MAP: Record<string, string> = { sm: "16px", md: "24px", lg: "32px", xl: "48px" }
 
 interface Props {
-  /** Icône Iconify (ex. : "lucide:star") */
+  /** Icône Iconify au format prefix:nom — le préfixe est le jeu (lucide, mdi, ph,
+   *  tabler…). Ex. : "lucide:star", "mdi:home", "ph:heart-fill" */
   name?: string
   /** Taille : sm|md|lg|xl ou valeur CSS ("1.5rem", "20px") */
   size?: string
@@ -44,6 +45,7 @@ const iconClasses = computed(() => cn("q-icon", props.left && "q-icon--left", pr
   <Icon
     v-if="name"
     :icon="name"
+    ssr
     class="q-icon"
     :class="iconClasses"
     :style="iconStyle"

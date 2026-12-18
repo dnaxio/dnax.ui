@@ -60,3 +60,4 @@ export { default as QBottomSheetProvider } from "./components/QBottomSheetProvid
 export { default as QNotifyProvider } from "./components/QNotifyProvider.vue"
 export { default as QLoadingProvider } from "./components/QLoadingProvider.vue"
 export { default as QImagePreviewProvider } from "./components/QImagePreviewProvider.vue"
+export { default as QCameraProvider } from "./components/QCameraProvider.vue"

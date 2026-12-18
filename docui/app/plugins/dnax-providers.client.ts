@@ -1,6 +1,7 @@
 import { createApp, h, Fragment } from "vue"
 import {
   QBottomSheetProvider,
+  QCameraProvider,
   QDialogProvider,
   QImagePreviewProvider,
   QLoadingProvider,
@@ -10,8 +11,8 @@ import {
 /**
  * Monte les providers des APIs impératives `$q` (dialog, bottom sheet, notify,
  * loading, image preview) — sinon les démos `$q.dialog({…})`, `$q.notify({…})`,
- * `$q.loading.show()`, `$q.bottomSheet({…})` et `$q.imagePreview.open()` ne
- * rendent rien (Docus n'a pas de `<q-config-provider>` racine).
+ * `$q.loading.show()`, `$q.bottomSheet({…})`, `$q.imagePreview.open()` et
+ * `$q.camera.open()` ne rendent rien (Docus n'a pas de `<q-config-provider>` racine).
  *
  * Montage dans une app Vue DÉTACHÉE (hors de l'arbre Docus) : les providers lisent
  * la pile partagée de `@dnax/ui`, donc une seule instance suffit pour toute la page.
@@ -34,6 +35,7 @@ export default defineNuxtPlugin(() => {
         h(QNotifyProvider),
         h(QLoadingProvider),
         h(QImagePreviewProvider),
+        h(QCameraProvider),
       ]),
   }).mount(host)
 })

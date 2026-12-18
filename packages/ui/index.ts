@@ -26,6 +26,8 @@ export { default as QBubble } from "./components/QBubble.vue"
 export { default as QBubbleContent } from "./components/QBubbleContent.vue"
 export { default as QBubbleGroup } from "./components/QBubbleGroup.vue"
 export { default as QBubbleReactions } from "./components/QBubbleReactions.vue"
+export { default as QCamera } from "./components/QCamera.vue"
+export { default as QCameraProvider } from "./components/QCameraProvider.vue"
 export { default as QCard } from "./components/QCard.vue"
 export { default as QCardActions } from "./components/QCardActions.vue"
 export { default as QCardContent } from "./components/QCardContent.vue"
@@ -59,11 +61,14 @@ export { default as QGallery } from "./components/QGallery.vue"
 export { default as QGrid } from "./components/QGrid.vue"
 export { default as QGridItem } from "./components/QGridItem.vue"
 export { default as QHeader } from "./components/QHeader.vue"
+export { default as QHeatmap } from "./components/QHeatmap.vue"
 export { default as QIcon } from "./components/QIcon.vue"
 export { default as QImagePicker } from "./components/QImagePicker.vue"
 export { default as QImagePreview } from "./components/QImagePreview.vue"
 export { default as QImagePreviewProvider } from "./components/QImagePreviewProvider.vue"
 export { default as QImg } from "./components/QImg.vue"
+export { default as QIndexAnchor } from "./components/QIndexAnchor.vue"
+export { default as QIndexBar } from "./components/QIndexBar.vue"
 export { default as QInfiniteScroll } from "./components/QInfiniteScroll.vue"
 export { default as QInnerLoading } from "./components/QInnerLoading.vue"
 export { default as QInput } from "./components/QInput.vue"
@@ -102,6 +107,8 @@ export { default as QPage } from "./components/QPage.vue"
 export { default as QPageContainer } from "./components/QPageContainer.vue"
 export { default as QPagination } from "./components/QPagination.vue"
 export { default as QParallax } from "./components/QParallax.vue"
+export { default as QPki } from "./components/QPki.vue"
+export { default as QPkiGroup } from "./components/QPkiGroup.vue"
 export { default as QPopupProxy } from "./components/QPopupProxy.vue"
 export { default as QPullToRefresh } from "./components/QPullToRefresh.vue"
 export { default as QQrcode } from "./components/QQrcode.vue"
@@ -113,6 +120,7 @@ export { default as QRouteTab } from "./components/QRouteTab.vue"
 export { default as QRow } from "./components/QRow.vue"
 export { default as QSafeArea } from "./components/QSafeArea.vue"
 export { default as QScrollArea } from "./components/QScrollArea.vue"
+export { default as QSectionRail } from "./components/QSectionRail.vue"
 export { default as QSelect } from "./components/QSelect.vue"
 export { default as QSeparator } from "./components/QSeparator.vue"
 export { default as QSidebar } from "./components/QSidebar.vue"
@@ -149,7 +157,7 @@ export { default as QTooltip } from "./components/QTooltip.vue"
 export { default as QUploader } from "./components/QUploader.vue"
 export { default as QVirtualScroll } from "./components/QVirtualScroll.vue"
 
-export { $q, usePlugin, useQ, QPlugin, dialogStack, closeDialog, bottomSheetStack, closeBottomSheet, useDialogPluginComponent, useBottomSheetPluginComponent } from "./lib/q"
+export { $q, usePlugin, useQ, QPlugin, dialogStack, closeDialog, bottomSheetStack, closeBottomSheet, cameraStack, closeCamera, useDialogPluginComponent, useBottomSheetPluginComponent } from "./lib/q"
 export type {
   DialogOptions,
   DialogController,
@@ -158,7 +166,29 @@ export type {
   BottomSheetPluginContext,
   NotifyOptions,
   NotifyController,
+  CameraOptions,
+  CameraController,
 } from "./lib/q"
+export {
+  cameraConstraints,
+  zoomCrop,
+  normalizeZoomLevels,
+  nextZoom,
+  formatDuration,
+  cameraFileName,
+  pickVideoMimeType,
+  videoExtension,
+  cameraErrorInfo,
+  DEFAULT_VIDEO_MIME_TYPES,
+} from "./lib/camera"
+export type {
+  CameraFacing,
+  CameraMode,
+  CameraResult,
+  CameraErrorInfo,
+  CameraConstraintsOptions,
+  ZoomCrop,
+} from "./lib/camera"
 export { platform, qBreakpoints } from "./lib/platform"
 export type { QPlatform } from "./lib/platform"
 export { screen } from "./lib/screen"
@@ -210,6 +240,95 @@ export { textareaCap, textareaMetrics, textareaSizing } from "./lib/textarea"
 export type { TextareaMetrics, TextareaSizing, TextareaComputedStyle } from "./lib/textarea"
 export { useTextareaAutosize } from "./lib/useTextareaAutosize"
 export type { TextareaAutosize, UseTextareaAutosizeOptions } from "./lib/useTextareaAutosize"
+export {
+  SECTION_RAIL_BAR_SIZES,
+  normalizeSectionRailItems,
+  sectionRailBarState,
+  sectionRailBarWidth,
+  pickActiveSectionIndex,
+  isScrolledToBottom,
+  sectionRailScrollTop,
+  sectionRailBox,
+} from "./lib/sectionRail"
+export type {
+  SectionRailItem,
+  SectionRailEntry,
+  SectionRailBarState,
+  SectionRailAlign,
+  SectionRailPlacement,
+  SectionRailBarSizes,
+  SectionRailScrollArgs,
+  SectionRailEdges,
+  SectionRailBox,
+} from "./lib/sectionRail"
+export {
+  defaultIndexList,
+  indexKey,
+  normalizeIndexList,
+  pickIndexAnchor,
+  indexBarIndexAtY,
+  indexBarScrollTop,
+  indexBarSidebarPosition,
+} from "./lib/indexBar"
+export type {
+  IndexValue,
+  IndexBarScrollArgs,
+  IndexBarSidebarPosition,
+} from "./lib/indexBar"
+export type { IndexBarContext, IndexAnchorEntry } from "./components/QIndexBar.vue"
+export {
+  HEATMAP_COLOR_THEMES,
+  heatmapPalette,
+  heatmapDayStart,
+  heatmapDayDiff,
+  heatmapAddDays,
+  heatmapStartOfWeek,
+  heatmapEndOfWeek,
+  completeHeatmapData,
+  heatmapMaxValue,
+  heatmapColorFor,
+  buildHeatmap,
+  createLoadingHeatmap,
+  heatmapMonthLabels,
+  heatmapLoadingMonthLabels,
+  heatmapWeekdayLabels,
+  heatmapLabels,
+  heatmapDateText,
+  heatmapTooltipText,
+  heatmapTotal,
+  heatmapRange,
+} from "./lib/heatmap"
+export type {
+  HeatmapDataItem,
+  HeatmapColorTheme,
+  HeatmapPalette,
+  HeatmapPaletteOptions,
+  HeatmapCompleteOptions,
+  HeatmapBuildOptions,
+  HeatmapCell,
+  HeatmapLayout,
+  HeatmapMonthLabel,
+  HeatmapLabels,
+} from "./lib/heatmap"
+export {
+  kpiTrendState,
+  kpiLabels,
+  kpiDecimal,
+  kpiTrendText,
+  kpiTrendSpoken,
+  kpiProgress,
+  kpiSparkline,
+  kpiLastValue,
+} from "./lib/kpi"
+export type {
+  KpiGoodDirection,
+  KpiTone,
+  KpiTrendVariant,
+  KpiLayout,
+  KpiTrendState,
+  KpiSparklineOptions,
+  KpiSparkline,
+} from "./lib/kpi"
 export { iconsRegistered, registerIconSet, registerIcons } from "./lib/registerIcons"
 export { pageInfo } from "./lib/pagination"
 export type { PageInfo, PageInfoOptions } from "./lib/pagination"

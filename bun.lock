@@ -24,6 +24,11 @@
       },
       "devDependencies": {
         "@antfu/ni": "latest",
+        "@iconify-json/bi": "^1.2.7",
+        "@iconify-json/gcp": "^1.2.4",
+        "@iconify-json/mdi": "^1.2.3",
+        "@iconify-json/ph": "^1.2.2",
+        "@iconify-json/solar": "^1.2.18",
         "@types/node": "latest",
         "nuxt": "^4.5.2",
         "typescript": "^6.0.3",
@@ -32,7 +37,7 @@
     },
     "packages/ui": {
       "name": "@dnax/ui",
-      "version": "0.0.78",
+      "version": "0.1.0",
       "dependencies": {
         "@iconify-json/lucide": "^1.2.150",
         "@iconify/vue": "^5.0.1",
@@ -269,7 +274,17 @@
 
     "@humanwhocodes/retry": ["@humanwhocodes/retry@0.4.3", "", {}, "sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ=="],
 
+    "@iconify-json/bi": ["@iconify-json/bi@1.2.7", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-IPz8WNxmLkH1I9msl+0Q4OnmjjvP4uU0Z61a4i4sqonB6vKSbMGUWuGn8/YuuszlReVj8rf+3gNv5JU8Xoljyg=="],
+
+    "@iconify-json/gcp": ["@iconify-json/gcp@1.2.4", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-o/HP41AfWHxvlVXYVwjeZBU50r9X2qZzZ44wrxVyeDlT30OAkWJZkmVm7HnKOjubizVpjJ1iPtUGBe++Lk1SCA=="],
+
     "@iconify-json/lucide": ["@iconify-json/lucide@1.2.150", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-av3IH1CB8RuKrlKGDmBbt6dLYtZus1Vr89VOysxORLhKcTr4ARe4Dmp0gL7Q47sK9GMkyROn1a+h07tAYpSuEw=="],
+
+    "@iconify-json/mdi": ["@iconify-json/mdi@1.2.3", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-O3cLwbDOK7NNDf2ihaQOH5F9JglnulNDFV7WprU2dSoZu3h3cWH//h74uQAB87brHmvFVxIOkuBX2sZSzYhScg=="],
+
+    "@iconify-json/ph": ["@iconify-json/ph@1.2.2", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-PgkEZNtqa8hBGjHXQa4pMwZa93hmfu8FUSjs/nv4oUU6yLsgv+gh9nu28Kqi8Fz9CCVu4hj1MZs9/60J57IzFw=="],
+
+    "@iconify-json/solar": ["@iconify-json/solar@1.2.18", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-eF1s/laFsO8l/5a//vrfaCUfiDsuKPpZ1/rWhO0th2EOu9UvxOlRyMw4Ivik6EJgguz6+/NJuepSbPVOm666rg=="],
 
     "@iconify/collections": ["@iconify/collections@1.0.743", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-9r/ASVTd1A2yWXhBLZxKKo30L5hECLkE0dlJdw0n+L1xvPFXI/2P9EdkCu0QMuuUNENi6jYTjlhgNZEpqkfy1Q=="],
 

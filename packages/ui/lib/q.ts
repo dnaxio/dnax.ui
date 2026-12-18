@@ -17,6 +17,7 @@ import { loading } from "./loading"
 import { localStorage, sessionStorage } from "./storage"
 import { network } from "./network"
 import { wakeLock } from "./wakeLock"
+import type { CameraErrorInfo, CameraFacing, CameraMode, CameraResult } from "./camera"
 
 export interface DialogOptions {
   /** Composant de dialogue (SFC importé) ou nom de composant global */
@@ -252,6 +253,70 @@ function closeImagePreview(ctrl: ImagePreviewController) {
   if (idx !== -1) imagePreviews.value.splice(idx, 1)
 }
 
+// — $q.camera — appareil photo / caméra plein écran (pile, comme imagePreview) —
+export interface CameraOptions {
+  /** Mode d'ouverture : photo (défaut) ou vidéo */
+  mode?: CameraMode
+  /** Caméra à ouvrir : frontale (`user`) ou arrière (`environment`, défaut) */
+  facingMode?: CameraFacing
+  /** Torche allumée à l'ouverture (défaut : false) */
+  flash?: boolean
+  /** Enregistrer le son en mode vidéo (défaut : true) */
+  audio?: boolean
+  /** Miroir : `"auto"` = retourné seulement en caméra frontale (défaut), ou booléen */
+  mirror?: boolean | "auto"
+  /** Grille des tiers affichée */
+  grid?: boolean
+  /** Retardateur en secondes : 0 | 3 | 10 */
+  timer?: 0 | 3 | 10
+  /** Qualité JPEG (0–1), défaut 0.92 */
+  quality?: number
+  /** Durée max d'une vidéo (secondes), 0 = illimitée */
+  maxDuration?: number
+  /** Niveaux de zoom du bouton zoom (défaut : [1, 2]) */
+  zoomLevels?: number[]
+  /** Titre surchargé (sinon PICTURE / VIDEO) */
+  title?: string
+  /** Montrer l'engrenage de réglages (défaut : true) */
+  settings?: boolean
+  /** Appelé quand l'utilisateur valide une capture (bouton ✓) */
+  onCapture?: (result: CameraResult) => void
+  /** Appelé quand la caméra est fermée sans capture (×, Échap, retour) */
+  onDismiss?: () => void
+  /** Appelé si la caméra n'a pas pu démarrer (permission, matériel…) */
+  onError?: (error: CameraErrorInfo) => void
+}
+
+export interface CameraController {
+  /** Ferme la caméra ouverte par ce controller */
+  close: () => void
+  _opts: CameraOptions
+  /** Interne : une capture a été validée (onDismiss n'est alors pas appelé) */
+  _captured?: boolean
+  /** Interne : vecteur de fermeture demandé par close() (consommé par le provider) */
+  _close?: () => void
+}
+
+// — Pile de caméras (singleton module-level, client-side) —
+const cameras: Ref<CameraController[]> = ref([])
+
+function openCamera(opts: CameraOptions = {}): CameraController {
+  const ctrl: CameraController = {
+    _opts: opts,
+    close() {
+      ctrl._close?.()
+    },
+  }
+  cameras.value.push(ctrl)
+  return ctrl
+}
+
+/** Retire une caméra de la pile (appelé par QCameraProvider à la fermeture) */
+function closeCamera(ctrl: CameraController) {
+  const idx = cameras.value.indexOf(ctrl)
+  if (idx !== -1) cameras.value.splice(idx, 1)
+}
+
 export interface NotifyOptions {
   /** Message principal */
   message: string
@@ -325,10 +390,10 @@ function notify(opts: NotifyOptions): NotifyController {
   return { dismiss: () => toast.dismiss(id) }
 }
 
-// API publique : $q.dialog / $q.bottomSheet / $q.notify / $q.imagePreview / $q.platform / $q.breakpoints / $q.screen / $q.loading
+// API publique : $q.dialog / $q.bottomSheet / $q.notify / $q.imagePreview / $q.camera / $q.platform / $q.breakpoints / $q.screen / $q.loading
 // / $q.localStorage / $q.sessionStorage (stockage web typé) / $q.network (connexion en ligne)
 // / $q.wakeLock (écran allumé, Screen Wake Lock API)
-// Conventions Quasar : .open() pour les piles (dialog, bottomSheet, imagePreview),
+// Conventions Quasar : .open() pour les piles (dialog, bottomSheet, imagePreview, camera),
 // .show() pour notify et loading ; méthodes directes pour le stockage.
 const notifyPlugin = notify as typeof notify & { show: typeof notify }
 notifyPlugin.show = notify
@@ -342,6 +407,9 @@ export const $q = {
   },
   imagePreview: {
     open: openImagePreview,
+  },
+  camera: {
+    open: openCamera,
   },
   notify: notifyPlugin,
   platform,
@@ -369,7 +437,8 @@ export const QPlugin = {
   },
 }
 
-// — Internes consommés par QDialogProvider / QBottomSheetProvider / QImagePreviewProvider —
+// — Internes consommés par QDialogProvider / QBottomSheetProvider / QImagePreviewProvider / QCameraProvider —
 export { dialogs as dialogStack, closeDialog }
 export { bottomSheets as bottomSheetStack, closeBottomSheet }
 export { imagePreviews as imagePreviewStack, closeImagePreview }
+export { cameras as cameraStack, closeCamera }

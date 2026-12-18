@@ -1972,3 +1972,32 @@ formule — les noms `snake_case` et suffixés de chiffres sont la norme côté 
 A1 + `TRUE`/`FALSE` préservés) ; `bun test lib` → **647 pass / 0 fail** ; build docs EXIT 0 ;
 `curl` sur la démo `autocalc` (colonne `unit_price`, formule `=qty*unit_price`) : `$9.00` et
 `$4.80` calculés en SSR.
+
+## Embarquer un jeu `@iconify-json/*` → @nuxt/icon gonfle son bundle serveur — 2026-12-18
+
+Suite de l'entrée du 2026-11-01. Installer `@iconify-json/ph` (ou `mdi`, `solar`…)
+pour que `@dnax/ui` embarque le préfixe déclenche aussi `@nuxt/icon` : il met **la
+collection entière** dans son bundle Nitro (`nuxt-icon-server-bundle.mjs` → un
+`require('@iconify-json/<prefix>/icons.json')` par paquet).
+11 paquets installés dans `docui` ≈ 55 Mo ; mesuré avant parade : `icons.mjs` 631 Ko
+(lucide seul).
+
+**Parade** (`docui/nuxt.config.ts`) : `icon: { serverBundle: { collections: ["lucide"] } }`
+→ seul lucide reste dans le bundle @nuxt/icon (vérifié : une ligne `require` lucide).
+`"remote"` marche aussi mais ferait partir les icônes de la chrome Docd sur l'API au
+prerender. Les icônes `@dnax/ui` (QIcon) ne passent pas par @nuxt/icon : elles sont
+embarquées par le module dans `dnax-ui-icons.mjs` (`registerIconSet`).
+
+## `node_modules` sous bun/pnpm = symlinks → `Dirent.isDirectory()` false — 2026-12-18
+
+`filename: packages/ui/module.ts`
+
+En listant `node_modules/@iconify-json` avec
+`readdirSync(dir, { withFileTypes: true })`, les entrées sont des **liens symboliques**
+(vers `node_modules/.bun/@iconify-json+xxx@ver/node_modules/@iconify-json/xxx`) :
+`entry.isDirectory()` vaut **false** → aucune collection découverte.
+
+**Correctif** : ne pas tester le type, tester le contenu —
+`existsSync(join(dir, entry.name, "icons.json"))` (`listIconCollectionPrefixes`,
+`lib/iconSetScrape.ts`, testé avec un symlink réel). Même méfiance pour tout scan de
+`node_modules` dans du code Node.

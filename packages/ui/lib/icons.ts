@@ -64,6 +64,21 @@ export const icons = {
   highlighter: "lucide:highlighter",
   info: "lucide:info",
   tableCellsMerge: "lucide:table-cells-merge",
+  // — QCamera —
+  camera: "lucide:camera",
+  cameraOff: "lucide:camera-off",
+  video: "lucide:video",
+  videoOff: "lucide:video-off",
+  zap: "lucide:zap",
+  zapOff: "lucide:zap-off",
+  switchCamera: "lucide:switch-camera",
+  settings: "lucide:settings",
+  download: "lucide:download",
+  share: "lucide:share",
+  check: "lucide:check",
+  timer: "lucide:timer",
+  rotateCcw: "lucide:rotate-ccw",
+  grid3x3: "lucide:grid-3x3",
 } as const
 
 /**

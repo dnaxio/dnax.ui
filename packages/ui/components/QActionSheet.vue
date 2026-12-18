@@ -19,7 +19,7 @@ export interface ActionSheetOption {
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import { colorValue } from "../lib/colors"
 import { useOverlayBack } from "../lib/overlayBack"
@@ -35,6 +35,11 @@ interface Props {
   cancel?: boolean | string
   /** Ne se ferme ni au backdrop ni à Échap */
   persistent?: boolean
+  /** Glisser le panneau vers le bas pour fermer (poignée affichée ; sans effet si
+   *  `persistent`). Émet `cancel`, comme le backdrop / Échap / Annuler. */
+  swipeable?: boolean
+  /** Seuil de drag (px) au-delà duquel on ferme (avec `swipeable`) */
+  dragThreshold?: number
   dark?: boolean
 }
 
@@ -43,6 +48,8 @@ const props = withDefaults(defineProps<Props>(), {
   options: () => [],
   cancel: true,
   persistent: false,
+  swipeable: false,
+  dragThreshold: 80,
   dark: false,
 })
 
@@ -102,10 +109,73 @@ const getKey = (opt: ActionSheetOption, i: number) => String(opt.value ?? `opt-$
 const optionStyle = (opt: ActionSheetOption) =>
   opt.color ? { color: colorValue(opt.color) } : undefined
 
+// — Swipe to dismiss (même pattern que QBottomSheet : pointer events sur le panneau) —
+const panelRef = ref<HTMLElement | null>(null)
+const dragging = ref(false)
+let startY = 0
+let currentDy = 0
+let suppressClick = false
+
 const panelClasses = computed(() => [
   "q-action-sheet__panel",
   props.dark && "q-action-sheet__panel--dark",
+  props.swipeable && "q-action-sheet__panel--swipeable",
+  dragging.value && "q-action-sheet__panel--dragging",
 ])
+
+const onPanelDown = (e: PointerEvent) => {
+  if (!props.swipeable || props.persistent || !open.value) return
+  if (e.pointerType === "mouse" && e.button !== 0) return
+  try {
+    panelRef.value?.setPointerCapture(e.pointerId)
+  } catch {
+    /* sans capture, le drag suit tant que le pointeur reste sur le panneau */
+  }
+  startY = e.clientY
+  currentDy = 0
+  suppressClick = false
+  dragging.value = true
+}
+
+const onPanelMove = (e: PointerEvent) => {
+  if (!dragging.value) return
+  currentDy = Math.max(0, e.clientY - startY)
+  if (currentDy > 4) suppressClick = true
+  if (panelRef.value) {
+    panelRef.value.style.transform = currentDy > 0 ? `translateY(${currentDy}px)` : ""
+  }
+}
+
+const onPanelUp = () => {
+  if (!dragging.value) return
+  dragging.value = false
+  const dy = currentDy
+  currentDy = 0
+
+  if (dy > props.dragThreshold) {
+    // Fermeture : on laisse le panneau à sa position (le fade de sortie part de là ;
+    // le nœud est démonté à la fin de la transition, le prochain open repart de zéro).
+    dismiss()
+    return
+  }
+
+  if (panelRef.value) panelRef.value.style.transform = ""
+
+  if (suppressClick) {
+    // Un geste (même avorté) ne doit pas déclencher le click d'une option au relâchement.
+    // Le click est émis juste après pointerup : on le laisse passer dans le handler capture
+    // du panneau, puis on remet le drapeau à zéro au tour suivant.
+    setTimeout(() => { suppressClick = false }, 0)
+  }
+}
+
+/** Capture un click juste après un drag pour ne pas sélectionner une option par erreur */
+const onPanelClickCapture = (e: MouseEvent) => {
+  if (!suppressClick) return
+  suppressClick = false
+  e.stopPropagation()
+  e.preventDefault()
+}
 </script>
 
 <template>
@@ -117,12 +187,22 @@ const panelClasses = computed(() => [
         @click="onOverlayClick"
       >
         <div
+          ref="panelRef"
           class="q-action-sheet__panel"
           :class="panelClasses"
           role="dialog"
           aria-modal="true"
           @click.stop
+          @click.capture="onPanelClickCapture"
+          @pointerdown="onPanelDown"
+          @pointermove="onPanelMove"
+          @pointerup="onPanelUp"
+          @pointercancel="onPanelUp"
         >
+          <div v-if="swipeable" class="q-action-sheet__handle" aria-hidden="true">
+            <span class="q-action-sheet__handle-bar" />
+          </div>
+
           <h2 v-if="title" class="q-action-sheet__title">{{ title }}</h2>
 
           <div class="q-action-sheet__options" role="listbox">

@@ -7,7 +7,7 @@
 //
 // ⚠️ Ne pas réexporter depuis `index.ts` : ce fichier importe `node:fs`, il n'a rien à
 // faire dans un bundle client.
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { IconSetJson } from "./icons"
 
@@ -85,6 +85,72 @@ export const scrapeIconNames = (dirs: string[], options: ScrapeOptions = {}): st
     }
   }
   return [...names].sort()
+}
+
+/**
+ * Préfixes des collections `@iconify-json/*` installées dans un dossier
+ * `node_modules/@iconify-json`. Teste `icons.json` (suit le symlink : sous bun/pnpm un
+ * paquet de `node_modules` est un lien, `Dirent.isDirectory()` vaut false).
+ */
+export const listIconCollectionPrefixes = (iconifyDir: string): string[] => {
+  const prefixes: string[] = []
+  for (const entry of readdirSync(iconifyDir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || !ICON_PREFIX_RE.test(entry.name)) continue
+    if (existsSync(join(iconifyDir, entry.name, "icons.json"))) prefixes.push(entry.name)
+  }
+  return prefixes.sort()
+}
+
+// — Multi-préfixes (`lucide:`, `mdi:`, `ph:`, `material-symbols:`…) ---------------------
+
+/** Une icône citée dans un texte : son préfixe (jeu) et son nom dans ce jeu. */
+export interface IconSpec {
+  prefix: string
+  name: string
+}
+
+/** Caractères valides d'un préfixe de collection Iconify (`material-symbols`) */
+export const ICON_PREFIX_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+/** `prefix:nom` (préfixe et nom en kebab-case, sans `:`). */
+const ICON_SPEC_RE = /\b([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([a-z0-9]+(?:-[a-z0-9]+)*)/g
+
+/**
+ * Icônes citées dans un texte, **restreintes aux préfixes autorisés** (`prefixes`).
+ * Le filtre est indispensable : sans lui `https:…`, `key:value` ou `propriété:valeur`
+ * passeraient pour des icônes. L'ordre du texte est conservé, doublons compris.
+ */
+export const iconSpecsIn = (text: string, prefixes: Iterable<string>): IconSpec[] => {
+  const allowed = new Set(prefixes)
+  const specs: IconSpec[] = []
+  for (const match of text.matchAll(ICON_SPEC_RE)) {
+    const prefix = match[1]!
+    if (!allowed.has(prefix)) continue
+    specs.push({ prefix, name: match[2]! })
+  }
+  return specs
+}
+
+/** Icônes par préfixe relevées dans un ensemble de dossiers (noms dédupliqués, triés). */
+export const scrapeIconSpecs = (
+  dirs: string[],
+  prefixes: Iterable<string>,
+  options: ScrapeOptions = {},
+): Map<string, string[]> => {
+  const allowed = [...new Set(prefixes)]
+  const found = new Map<string, Set<string>>()
+  for (const dir of dirs) {
+    for (const file of textFilesUnder(dir, options)) {
+      for (const spec of iconSpecsIn(readFileSync(file, "utf8"), allowed)) {
+        let names = found.get(spec.prefix)
+        if (!names) found.set(spec.prefix, (names = new Set<string>()))
+        names.add(spec.name)
+      }
+    }
+  }
+  const result = new Map<string, string[]>()
+  for (const [prefix, names] of found) result.set(prefix, [...names].sort())
+  return result
 }
 
 /** Construit une collection (alias résolus, parente incluse) à partir de noms nus. */

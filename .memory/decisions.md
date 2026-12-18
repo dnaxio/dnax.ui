@@ -4172,3 +4172,413 @@ posée **et** stylée, et l'absence de `<q-select` dans `QTable`. Le contrat de 
 
 **Vérif** : `bun test lib` → 713 pass / 0 fail ; build docs EXIT 0 ; `/docs/components/table` → 200, 17 `q-table__rows-native`,
 0 `q-table__rows-field`, chevrons SVG dans les boutons ; libellé `1–3 of 5`.
+
+## QActionSheet — prop `swipeable` (swipe-to-dismiss) — 2026-12-18
+
+`QActionSheet` (`packages/ui/components/QActionSheet.vue`) gagne deux props :
+`swipeable` (boolean, défaut `false`) et `dragThreshold` (px, défaut `80`, nom aligné sur `QBottomSheet`).
+
+- **Activation** : `swipeable` affiche une poignée en haut du panneau
+  (`.q-action-sheet__handle` + `.q-action-sheet__handle-bar`, 36×4, même dessin que le
+  bottom sheet) et active le drag par pointer events sur **tout le panneau** (pas
+  seulement la poignée) — `setPointerCapture` sur le panneau.
+- **Décision au relâchement** : `dy > dragThreshold` → `dismiss()` (émet `@cancel`, même
+  chemin que backdrop / Échap / Annuler) ; sinon le panneau revient en place
+  (`transition: transform .25s ease`, coupée pendant le drag par `--dragging`).
+- **Désactivé si `persistent`** — comme le backdrop et Échap.
+- **Anti-déclenchement d'option** : un déplacement > 4 px arme `suppressClick` ; le
+  click qui suit le pointerup est avalé par `@click.capture` sur le panneau (reset au
+  tour suivant par `setTimeout 0`). Sans ça, relâcher un swipe avorté sur une option
+  la sélectionnait.
+- **CSS** (`.q-action-sheet__panel--swipeable`) : `touch-action: none` + `user-select: none`
+  (le panneau n'est pas défilable, le drag vertical n'est donc pas à arbitrer avec un scroll).
+- **Docs** : démo `swipe` dans `docui/app/components/demos/DnaxDemoActionSheet.vue` +
+  section « Swipe to dismiss » dans `docui/content/docs/4.components/action-sheet.md`.
+
+**Vérif** : `bun test packages/ui/lib` → 731 pass ; `@vue/compiler-sfc` compile les 2 SFC sans erreur.
+
+## QDialog — prop `swipeable` (swipe-to-dismiss par poignée) — 2026-12-18
+
+`QDialog` (`packages/ui/components/QDialog.vue`) gagne `swipeable` (boolean, défaut `false`)
+et `dragThreshold` (px, défaut `80`), comme `QActionSheet`.
+
+- **Sens de fermeture = `position`** : `bottom`/`standard` → vers le bas, `top` → vers le
+  haut, `left` → vers la gauche, `right` → vers la droite. Logique pure dans
+  `packages/ui/lib/dialogSwipe.ts` (`dialogSwipeSpec`, `dialogSwipeOffset`,
+  `dialogSwipeTransform`, `dialogSwipeCloses`) + `dialogSwipe.test.ts` (6 tests).
+- **Poignée** `.q-dialog__handle` (barre 36×4, `touch-action: none`) rendue sur le bord
+  intérieur : premier enfant du flex (haut) pour down/standard/bottom, `order: 1` pour
+  `top` (en bas), `position: absolute` sur le bord intérieur (22 px) pour `left`/`right`.
+  Classes modificateurs `q-dialog__content--swipeable` + `--swipe-{down|up|left|right}`,
+  `--dragging` pendant le geste (coupe la transition).
+- **Drag uniquement depuis la poignée** (pas tout le panneau, contrairement à
+  QActionSheet) : `.q-dialog__content` a `overflow: auto` ; le handle seul a
+  `touch-action: none` → le scroll du contenu reste intact (même convention que
+  QBottomSheet).
+- **Relâchement** : `offset > dragThreshold` → `open = false` sans effacer le
+  `transform` inline — la keyframe implicite « from » de l'animation de sortie
+  (`q-dialog-out-*`) reprend le transform inline (slide depuis la position atteinte) ;
+  sinon on remet `transform: ""` et la transition CSS `transform .25s ease` ramène le
+  panneau. Désactivé si `persistent` (comme backdrop / Échap).
+- **Docs** : démo `swipe` dans `docui/app/components/demos/DnaxDemoDialog.vue` +
+  section « Swipe to dismiss » dans `docui/content/docs/4.components/dialog.md`.
+
+**Vérif** : `bun test packages/ui/lib` → 737 pass ; `@vue/compiler-sfc` compile les 2 SFC sans erreur.
+
+## Docs QIcon — jeux d'icônes & préfixes Iconify — 2026-12-18
+
+`docui/content/docs/4.components/icon.md` gagne une section « Icon sets & prefixes »
+(en tête, avant « Sizes ») + une démo live `sets` dans `DnaxDemoIcon.vue`.
+
+- **Format du nom** : `prefix:icon-name` (préfixe = jeu d'icônes Iconify). Sources :
+  catalogue https://icon-sets.iconify.design/ (une page par jeu, `/?search=…` pour
+  chercher), règles de nommage https://iconify.design/docs/icons/icon-basics.html.
+- **Table des préfixes courants** (noms vérifiés via `api.iconify.design/<prefix>.json`)
+  : `lucide`, `mdi`, `mdi-light`, `ph` (suffixes thin/light/''/bold/fill/duotone),
+  `tabler`, `heroicons` (`heart` / `heart-solid` / `-16-solid` / `-20-solid`), `bi`,
+  `solar` (bold/linear/outline/broken/bold-duotone/line-duotone), `ri` (`-fill`/`-line`),
+  `fluent` (`heart-24-filled`/`-24-regular`), `material-symbols` (`favorite`, `-outline`,
+  `-rounded`, `-sharp`), `carbon` (`favorite`), `ic` (`round-favorite`).
+- **Piège documenté** : le nom est propre au jeu (`mdi:heart` ≠ `ph:heart-fill` ≠
+  `material-symbols:favorite`) — copier le `prefix:name` complet du catalogue.
+- **Couleur** : seule une icône monochrome se teinte via `color` ; les jeux à palette
+  fixe (twemoji, noto, flat-color-icons) gardent leurs couleurs.
+- **Bundling** *(mis à jour le 2026-12-18 — voir l'entrée « multi-préfixes » plus bas)* :
+  tout préfixe dont le paquet `@iconify-json/<prefix>` est installé est embarqué
+  (seuls les noms cités dans les sources) ; sinon API runtime `api.iconify.design`.
+- **Vérif** : `bun test packages/ui/lib` → 737 pass ; SFC de démo compile (0 erreur).
+
+
+## Icônes embarquées multi-préfixes (`mdi:`, `ph:`…) + QIcon SSR — 2026-12-18
+
+Demande : « tout se charge en ligne et non offline ? on peut embarquer ? ».
+Avant : seul `lucide` était embarqué (scan regex `lucide:` en dur) ; tout autre préfixe
+partait sur `api.iconify.design` au runtime, et QIcon ne rendait **jamais** de `<path>`
+en SSR (`@iconify/vue` ne rend que si `ssr` est passé — `rendering = ref(!!props.ssr)`).
+
+- **`lib/iconSetScrape.ts`** : `iconSpecsIn(text, prefixes)` + `scrapeIconSpecs(dirs,
+  prefixes)` (toute icône `prefix:nom` restreinte aux préfixes autorisés — évite
+  `https:`, `key:value`, `.demo-x:last-child`). `scrapeIconNames` (lucide) conservé pour
+  `scripts/gen-icon-set.ts`. Tests : `lib/iconSetScrape.test.ts` (6).
+- **`module.ts`** : `discoverIconPrefixes(rootDir)` lit les `node_modules/@iconify-json`
+  (rootDir + parents + celui de `@dnax/ui`) ; `loadCollection(prefix)` résout
+  `@iconify-json/<prefix>/icons.json` (cache par chemin — ne re-parse pas ~50 Mo à chaque
+  rebuild du watch). Pour chaque préfixe installé, `buildIconSet` ne garde que les noms
+  cités dans les sources (jamais la collection entière). Option `icons.prefixes` pour
+  forcer la liste ; `icons.scan: false` → design system seul. Template généré : tableau
+  `ICON_SETS` + boucle `registerIconSet(set)`. Préfixe sans paquet → ignoré (API).
+- **`QIcon.vue`** : `<Icon … ssr />` — sinon aucun `<path>` au SSR même avec la
+  collection enregistrée (la doc disait l'inverse). Vérifié par curl SSR :
+  `class="iconify iconify--mdi q-icon"` avec `<path …>` pour les 12 préfixes.
+- **`docui`** : 11 devDeps `@iconify-json/{mdi,ph,tabler,heroicons,bi,solar,ri,fluent,
+  material-symbols,carbon,ic}` (~55 Mo) pour que la démo `icon → sets` soit offline.
+  ⚠ `@nuxt/icon` (layer Docd) auto-détecte ces paquets → `docui/nuxt.config.ts` :
+  `icon: { serverBundle: { collections: ["lucide"] } }` (sinon ~55 Mo dans le bundle
+  Nitro ; il ne reste que `require('@iconify-json/lucide/icons.json')`).
+- **Doc** `icon.md` : section « Bundling » réécrite (embarque tout préfixe dont le paquet
+  est installé ; `prefixes` ; note @nuxt/icon).
+  Vérif : `bun test packages/ui/lib` → 743 pass ; `nuxt prepare` OK ; curl SSR
+  `/docs/components/icon` → 200, 27 SVG `q-icon` avec `<path>`, les 12 préfixes présents.
+
+## Jeux d'icônes embarqués restreints à lucide + mdi + ph + solar + bi + gcp — 2026-12-18
+
+Sur demande : « je veux seulement lucide mdi ph solar bi gcp ».
+
+- **`docui/package.json`** : devDeps `@iconify-json/{mdi,ph,solar,bi,gcp}` (+ `lucide` via
+  `@dnax/ui`). Les 7 autres (`tabler`, `heroicons`, `ri`, `fluent`, `material-symbols`,
+  `carbon`, `ic`) désinstallés.
+- **`gcp`** = Google Cloud Icons : 221 icônes **à palette fixe** (couleurs Google) —
+  donc non teintables par `color`. Doc : `gcp:cloud-generic` (démo), exemples
+  `bigquery`, `cloud-functions`.
+- **`docui/content/docs/4.components/icon.md`** : tableau des préfixes réduit aux 6,
+  démo `sets` (6 items), front-matter et exemples de bundling alignés.
+- **Bug corrigé au passage** : `discoverIconPrefixes` (module.ts) filtrait
+  `entry.isDirectory()` → sous bun/pnpm un paquet de `node_modules` est un **symlink**
+  (isDirectory() = false) → découverte vide. Remplacé par
+  `listIconCollectionPrefixes(dir)` (iconSetScrape.ts) qui teste l'existence de
+  `icons.json` (suit le lien). Test ajouté (cas symlink) → 744 pass.
+- **Vérif** : `bun test packages/ui/lib` → 744 pass ; curl SSR dev temporaire :
+  `/docs/components/icon` → 200, démo `sets` = 6 SVG avec `<path>` et classes
+  `iconify--{lucide,mdi,ph,solar,bi,gcp}`. Compte : lucide 193 scannés (docui) + 68 ds,
+  mdi 2, ph 2, solar 1, bi 1, gcp 3.
+
+## QCamera + plugin `$q.camera.open` — 2026-12-18
+
+Demande : « un design q-camera avec son plugin $q.camera.open tout ce qui est bon » (maquette
+fournie : overlay plein écran noir, titre « PICTURE » centré, × à gauche, engrenage à droite,
+colonne de droite flash / bascule / zoom « 1× » / mode vidéo, obturateur blanc + disque gris ;
+écran résultat avec × à gauche et actions à droite).
+
+- **`packages/ui/lib/camera.ts`** (pur, testé — `lib/camera.test.ts`, 15 tests) :
+  `cameraConstraints` (facingMode/dimensions/frameRate en `ideal`, `audio:false`),
+  `zoomCrop` (recadrage centré du zoom numérique), `normalizeZoomLevels` / `nextZoom`
+  (cycle 1→2→1), `formatDuration` (`m:ss`), `cameraFileName` (`photo-20261218-081504.jpg`),
+  `pickVideoMimeType` (vp9→vp8→webm→mp4) / `videoExtension`, `cameraErrorInfo`
+  (NotAllowedError→denied, NotFound→not-found, NotReadable→busy, …). Types `CameraResult`,
+  `CameraErrorInfo`.
+- **`components/QCamera.vue`** : `<q-camera v-model="open" @capture @cancel @error>`.
+  Props : `mode` (v-model:mode), `facingMode` (v-model:facing-mode), `flash`
+  (v-model:flash), `audio` (défaut true, piste micro demandée seulement en vidéo → le flux
+  est rouvert au passage en mode vidéo), `mirror` (`"auto"` = miroir si frontale),
+  `grid`, `timer` (0|3|10), `quality` (0.92), `maxDuration`, `zoomLevels` ([1,2]),
+  `title` (défaut PICTURE / VIDEO), `settings` (engrenage).
+  Photo : canvas → `toBlob('image/jpeg', quality)` + miroir via `ctx.scale(-1,1)` + crop
+  zoom ; vidéo : `MediaRecorder` (chunks → Blob → File), titre = chrono pendant l'enregistrement.
+  Zoom : matériel si `track.getCapabilities().zoom` (applyConstraints `advanced: [{zoom}]`),
+  sinon numérique (CSS `scale()` sur la vidéo + `zoomCrop` à la capture). Torche :
+  `advanced: [{torch}]` seulement si `capabilities.torch`. Flux : `streamToken` pour
+  ignorer un getUserMedia périmé (bascule/fermeture rapide).
+  Écran résultat : × (reprendre), télécharger (a[download]), partager (Web Share avec
+  fichiers, repli téléchargement), ✓ (confirme → `capture` puis ferme). `capture` n'est
+  émis qu'à la validation ; `cancel` si fermé sans valider (×, Échap, retour).
+  Clavier : Échap ferme, Espace/Entrée = obturateur (ignoré si focus sur un bouton).
+  `useOverlayBack`, verrou du scroll body, safe-area (top/bottom).
+- **`components/QCameraProvider.vue`** + pile dans `lib/q.ts` (`cameraStack`, `closeCamera`)
+  + `$q.camera.open(opts)` où `opts = { mode, facingMode, flash, audio, mirror, grid,
+  timer, quality, maxDuration, zoomLevels, title, settings, onCapture, onDismiss,
+  onError }` et le controller expose `close()`. `_captured` : `onDismiss` n'est PAS
+  appelé après une capture validée. Provider enregistré dans `QConfigProvider`,
+  `runtime.ts`, `docui/app/plugins/dnax-providers.client.ts`, `index.ts`
+  (`cameraStack, closeCamera` + types `CameraOptions, CameraController` + helpers lib).
+- **Icônes** : `lib/icons.ts` += camera, cameraOff, video, videoOff, zap, zapOff,
+  switchCamera, settings, download, share, check, timer, rotateCcw, grid3x3 →
+  **régénérer `lib/iconSet.ts`** (sinon `iconSet.test.ts` échoue) : 68 → 78 icônes.
+- **CSS** : bloc `/* ===== QCamera ===== */` en fin de `styles/main.css` (z-index 10000,
+  overlay noir, `.q-camera__round` 46px, colonne `.q-camera__side`, panneau
+  `.q-camera__settings` + switch/chips, `.q-camera__shutter` 78px, grille, countdown,
+  états, `.q-camera__result*`, transition `q-camera-fade`).
+- **Docs** : `4.components/camera.md`, `4.components/camera-provider.md`,
+  `7.plugins/camera.md` + démo `DnaxDemoCamera.vue` (demos `basic`, `plugin`, `video`).
+
+**Vérif** : `bun test packages/ui/lib` → 760 pass / 0 fail ; SSR dev (curl, arrêté) :
+`/docs/components/camera`, `/docs/components/camera-provider`, `/docs/plugins/camera`
+→ 200, table API QCamera rendue (facingMode, zoomLevels…), pages présentes dans les menus.
+
+## QSectionRail — rail de sections (barres → liste) pour window / div / QScrollArea — 2026-12-18
+
+Demande : « comme panelui.dev/docs/components/section-rail — des section rail dans les
+q-scroll ou div etc, ce que tu trouves bon à faire ».
+
+- **`lib/sectionRail.ts`** (pur, testé — `lib/sectionRail.test.ts`, 23 tests) :
+  `normalizeSectionRailItems` (chaîne = id, dédoublonne, level entier ≥ 0, libellé = id
+  par défaut), `sectionRailBarState` (active / near ±1 / rest), `sectionRailBarWidth`
+  (rest 10, near 16, active 24, −4 px par niveau, min 6), `pickActiveSectionIndex`
+  (dernière section au-dessus de la ligne de lecture ; `atEnd` → dernière ; Infinity
+  ignorée), `isScrolledToBottom` (false si pas de débordement), `sectionRailScrollTop`
+  (même formule fenêtre/conteneur, bornée [0, maxScroll]), `sectionRailBox` (partie
+  visible du conteneur ∩ viewport, moins `edges` ; null si < 88px).
+- **`components/QSectionRail.vue`** : `<q-section-rail v-model="active"
+  :sections="[{ id, label?, level? }]" />`.
+  - **Position** : Teleport dans `<body>` + `position: fixed`; la boîte est calée sur la
+    partie visible de `target` (rect du conteneur ∩ viewport, moins `edges`) →
+    fonctionne pour la fenêtre comme pour un div/QScrollArea. Sous ce cadre, la barre
+    est ancrée par `placement` (right|left) + `align` (center|bottom|top) via
+    justify-content. Une ancre `<span class="q-section-rail__anchor">` (display:none)
+    reste dans le flux pour que `target="auto"` trouve l'ancêtre scrollable
+    (`overflow-y` auto|scroll|overlay) ou retombe sur window.
+  - **Scroll spy** : rAF-throttlé, écoute scroll (cible) + resize + ResizeObserver
+    (documentElement ou la cible). Ligne de lecture = 0.33 × hauteur visible. Muet
+    pendant 700 ms après un clic (sinon l'actif traverse les sections en défilant).
+  - **Options** : `target` ("auto" | "window" | sélecteur | HTMLElement), `placement`,
+    `align`, `offset` (12), `edges` {top,bottom}, `readingLine` (0.33), `scrollOffset`
+    (12), `behavior` (smooth), `hover` (true — survol souris seulement), `manual`
+    (true → ne pas défiler, le parent gère @navigate), `ariaLabel`.
+  - **Liste** : ouverte au clic (toggle) ou au survol (`pointerover`/`pointerout` +
+    relatedTarget — la racine a pointer-events:none) ; fermée au clic extérieur
+    (pointerdown capture), Échap (focus rendu au déclencheur), après sélection.
+    `panelId` = useId() pour aria-controls.
+  - **A11y** : `<nav aria-label>`, trigger `<button aria-expanded aria-controls>`,
+    items `<button aria-current="true">`, slot `#item="{ item, index, active }"`.
+  - **CSS** : bloc au début du fichier `/* ===== QSectionRail ===== */` — z-index
+    `var(--q-section-rail-z, 900)` (sous popups/overlays), trigger pilule
+    `color-mix(card 82%)` + blur, barres `currentColor` (opacité .28/.52/1),
+    panneau max 320px / 70vh avec `translate: 0 -50%` pour centrer (le `transform` reste
+    libre pour la transition translateX ±10px), `prefers-reduced-motion`.
+- **Exports** : `index.ts` (générateur) + bloc manuel sectionRail. `runtime.ts` : pas
+  besoin (pas un provider/overlay).
+- **Docs** : `4.components/section-rail.md` + démo `DnaxDemoSectionRail.vue`
+  (`scroller` = div overflow auto, `levels` = `<q-scroll-area>` + placement left /
+  align bottom + niveaux imbriqués).
+
+**Vérif** : `bun test packages/ui/lib` → 783 pass ; SFC compile ; SSR curl
+`/docs/components/section-rail` → 200, table API rendue (readingLine, scrollOffset…),
+lien présent dans le menu composants. Pas de navigateur (règle projet).
+
+## QIndexBar + QIndexAnchor — barre d'index type Vant (liste A–Z + barre latérale) — 2026-12-18
+
+Demande : « je veux avoir ça aussi https://vant-ui.github.io/vant/#/en-US/index-bar ».
+Référence lue : source Vant `IndexBar.tsx` / `IndexAnchor.tsx` + `index.less` + README.
+
+- **`lib/indexBar.ts`** (pur, 23 tests — `lib/indexBar.test.ts`) :
+  `defaultIndexList` (A–Z), `indexKey` (String().trim()), `normalizeIndexList`
+  (undefined/null → A–Z, [] → [], dédoublonne, trims, nombres acceptés),
+  `pickIndexAnchor(tops, reachTop, atEnd)` (dernière ancre au-dessus de la ligne
+  d'accroche ; atEnd → dernière ; Infinity ignorée ; aucune → -1),
+  `indexBarIndexAtY(rects, y)` (entrée sous le doigt, clamp première/dernière, interstice
+  → suivante), `indexBarScrollTop` (même formule fenêtre/conteneur, bornée),
+  `indexBarSidebarPosition(rect, viewport, placement, offset)` → `{ top (centre), height,
+  right|left }` (intersection rect ∩ viewport ; null si < 72px).
+- **`QIndexBar.vue`** (contexte `qIndexBarKey` exporté dans `<script lang="ts">` comme
+  QAccordion : `sticky()`, `stickyOffsetTop()`, `activeKey()`, `highlightColor()`,
+  `register`, `unregister`).
+  - Props : `indexList` (défaut A–Z), `sticky` true, `stickyOffsetTop` 0,
+    `highlightColor` "", `teleport` (string | HTMLElement → `<Teleport :to="teleport ||
+    'body'" :disabled="!teleport">`), `zIndex`, `target` ("auto" | "window" | sélecteur |
+    élément), `placement` right|left, `behavior` smooth, `sidebarLabel` "Index".
+  - Emits `select` (index choisi) / `change` (index actif changé) ; expose `scrollTo`
+    en **paires `nom: valeur`** (le parseur docui de l'API ne lit pas les raccourcis —
+    `defineExpose({ scrollTo: scrollTo })` pour que l'onglet Methods existe).
+  - Sidebar : `position: fixed` recalée sur la **partie visible du conteneur**
+    (rect ∩ viewport) et centrée dessus, `maxHeight` = hauteur visible (le sidebar
+    défile si trop de lettres) ; `pointerdown/move/up` + capture pour l'appui-glissé
+    (rects des items, pas elementFromPoint → clamp si le doigt sort) ; boutons clavier
+    (click detail 0 → scrollTo). `touch-action: none`.
+  - Ancres : enregistrées par QIndexAnchor, triées par `compareDocumentPosition`
+    (constante 4 en dur — pas de `Node` au SSR), `shallowRef`.
+  - Sticky **en CSS pur** (pas le transform JS de Vant) : `.q-index-anchor--sticky {
+    position: sticky; top: var(--q-index-anchor-offset) }` — les ancres sont des enfants
+    directs de `.q-index-bar` (containing block = la barre) → la suivante recouvre la
+    précédente (fond opaque) ; l'actif prend la couleur de highlight.
+  - `suppressUntil` 700 ms après un scrollTo (l'actif ne traverse pas les sections).
+  - **window scroll écouté en plus du scroller** (conteneur div/QScrollArea dans une page
+    qui défile) — même correctif appliqué à **QSectionRail** (le rail est `fixed`).
+- **`QIndexAnchor.vue`** : `index` requis, s'enregistre onMounted / se ré-enregistre si
+  l'index change / se retire onBeforeUnmount ; slot par défaut = l'index ; classes
+  `--sticky` / `--active`.
+- **CSS** : bloc en fin de `styles/main.css` (`.q-index-bar`, `__sidebar`,
+  `__index[--active]`, `.q-index-anchor[--sticky|--active]`, vars
+  `--q-index-bar-highlight`, `--q-index-anchor-offset`, `--q-index-anchor-sticky-bg`,
+  `--q-index-anchor-z`).
+- **Exports** : générateur (`QIndexAnchor`, `QIndexBar`) + bloc manuel (helpers +
+  types `IndexValue`, `IndexBarScrollArgs`, `IndexBarSidebarPosition`,
+  `IndexBarContext`, `IndexAnchorEntry`).
+- **Docs** : `4.components/index-bar.md` (icône `lucide:a-large-small`) + démo
+  `DnaxDemoIndexBar.vue` (`contacts` : A–Z, `custom` : index numériques + sticky-offset
+  ­44 + header collant + highlight + boutons scrollTo).
+
+**Vérif** : `bun test packages/ui/lib` → 806 pass ; SFC compilent ; SSR curl
+`/docs/components/index-bar` → 200, 2 démos rendues, onglets Props/Slots/Events/Methods
+(jusqu'à l'ajout de `scrollTo: scrollTo`), lien dans le menu composants.
+
+## QHeatmap — calendrier de contribution type Naive UI — 2026-12-18
+
+Demande : « une autre heatmap comme ça https://www.naiveui.com/en-US/components/heatmap »
+(screenshot : thèmes intégrés green/blue/orange/purple/red, mois en haut, jours à gauche
+Tue/Thu/Sat, indicateur « less → more »). Distinct de `QChart` (marque `heatmap` = matrice
+2 axes catégories, ECharts) — QHeatmap = calendrier jour par jour, 0 dépendance.
+Référence lue : source Naive UI `src/heatmap/*` (Heatmap.tsx, theme.ts, utils/index.ts,
+styles/light.ts : rectSize 10/11/12, gaps 2/3/3, rayon 2).
+
+- **`lib/heatmap.ts`** (pur, 37 tests — `lib/heatmap.test.ts`) :
+  - `HEATMAP_COLOR_THEMES` (green `#c6e48b…#196127`, blue, orange, purple, red — les
+    mêmes que Naive), `heatmapPalette({colorTheme, activeColors, minimumColor})` →
+    `{empty?, active[]}` (`activeColors` prime ; pas de `empty` si pas de minimumColor
+    → le CSS décide).
+  - dates locales : `heatmapDayStart`, `heatmapDayDiff` (UTC normalisé → DST-safe),
+    `heatmapAddDays`, `heatmapStartOfWeek/EndOfWeek` (firstDayOfWeek, défaut 1 = lundi
+    comme QDatePicker).
+  - `completeHeatmapData` (port de Naive) : jours manquants dans [premier, dernier] → 0 ;
+    jours hors plage de la 1re/dernière semaine → `null` (cases vides) ;
+    `fillCalendarLeading` → 0 aussi avant ; dédoublonne par jour (dernier gagnant), tri.
+  - `heatmapColorFor` : `ceil(valeur/max × 4)` borné, ≤0/null → empty ;
+    `heatmapMaxValue`, `buildHeatmap` → `{cells[{timestamp,value,color?,rowIndex,colIndex}],
+    columns, maxValue, palette}` ; `createLoadingHeatmap(cols=53)` (7×53).
+  - `heatmapMonthLabels(cells, cols, locale, minWeeks=3)` : colonne → mois de sa première
+    case non vide ; mois < 3 colonnes non étiquetés ; `{label, start, span}`.
+    `heatmapLoadingMonthLabels(locale)` (12 mois, spans 5,4,5… = 53).
+    `heatmapWeekdayLabels(locale, firstDayOfWeek)` : lignes 1/3/5 seulement
+    (Mar/Jeu/Sam en lundi-premier — comme la capture).
+  - `heatmapLabels(lang)` (less/more/total/empty en/fr), `heatmapDateText`,
+    `heatmapTooltipText` ("18 déc. 2026 — 12"), `heatmapTotal`, `heatmapRange`.
+- **`components/QHeatmap.vue`** : props `data` (`{timestamp, value?}[]`), `colorTheme`
+  (green défaut), `activeColors`, `minimumColor`, `firstDayOfWeek` (1), `fillCalendarLeading`,
+  `size` small|medium|large, `xGap`/`yGap` (px|CSS → vars CSS), `showMonthLabels`,
+  `showWeekLabels`, `showColorIndicator`, `loading`, `tooltip` (true), `ariaLabel`.
+  Emits `select({timestamp,value})` au clic ; slots `tooltip` (`{cell,text}`), `footer`,
+  `indicator`, `indicator-leading-text`, `indicator-trailing-text`.
+  - **Grille CSS** (pas de <table>) : `grid-template-columns: [max-content] repeat(cols,
+    var(--q-heatmap-cell))` ; `grid-template-rows: auto repeat(7, var(--q-heatmap-cell))` ;
+    chaque case en inline `grid-row: rowBase + rowIndex`, `grid-column: colBase + colIndex`
+    avec `rowBase = 1 + (showMonthLabels ? 1 : 0)`, `colBase = 1 + (showWeekLabels ? 1 : 0)`
+    (⚠️ base 1 du CSS grid — c'était le bug : sans le +1, la 1re ligne de cases écrasait
+    la ligne des mois).
+  - largeur : `.q-heatmap__content { overflow-x: auto }` (53 semaines défilent sur mobile).
+  - **Infobulle** maison (pas de QTooltip par case) : état `tip {left, top, cell}`,
+    Teleport body, `position: fixed`, `translate(-50%, calc(-100% - 6px))`, z-index 9999,
+    même look que `.q-tooltip` ; masquée au scroll/resize (listeners window capture).
+    Ignorée sur pointeur tactile ; pas d'infobulle si `loading` ou case `null`.
+  - Résumé `aria-label` par défaut : `Total: 1 234 · 18 déc. 2025 → 18 déc. 2026`
+    (role="img" sur la racine, cases non focalisables).
+  - `loading` → grille 53×7 animée (`q-heatmap-loading` pulse) + labels de mois fixes.
+  - `useConfigLang()` + `dateLocale()` : mois/jours suivent `lang` du QConfigProvider.
+- **CSS** : bloc en fin de `main.css` (`.q-heatmap` vars `--q-heatmap-cell/gap-x/gap-y/
+  radius/font/empty` ; `--q-heatmap-empty` = rgb(0 0 0 / 0.07) clair, 0.08 blanc en `.dark` ;
+  hover `scale(1.25)` + outline ; `prefers-reduced-motion`).
+- **Exports** : générateur (QHeatmap) + bloc manuel (helpers + types).
+- **Docs** : `4.components/heatmap.md` (icône `lucide:grid-3x3`) + `DnaxDemoHeatmap.vue`
+  (demos `themes` = 5 thèmes, `basic` = tooltip/select, `loading`, `custom` =
+  activeColors + firstDayOfWeek 0 + size large + fillCalendarLeading).
+  Données de démo **déterministes** (LCG à graine) → SSR == client.
+
+**Vérif** : `bun test packages/ui/lib` → 843 pass ; SSR dev curl (arrêté) :
+`/docs/components/heatmap` → 200 (8 heatmaps, 2968 cases, mois « Dec…Nov », jours
+Tue/Thu/Sat) ; build `bun run generate` → exit 0, page + llms.txt présents.
+
+## QPki + QPkiGroup — carte de métrique (type PanelUI Kpi) — 2026-12-18
+
+Demande : « Je veux un QPki comme ça https://panelui.dev/docs/components/kpi ».
+Référence lue : docs panelui `/docs/components/kpi` + `/docs/web/components/kpi`, sources
+`packages/web/src/components/kpi/index.tsx` (605 l.) et `packages/panelui/src/components/kpi/index.tsx`,
+aperçus `apps/docs/public/previews/kpi*.jpg`.
+
+- **Décision d'API** : pas de famille de 13 sous-composants (le compound React ne se transpose
+  pas) → **un composant piloté par props** `QPki` (le cas courant tient en 5 props) + slots
+  par partie (`icon`, `title`, `value`, `trend`, `actions`, `chart`, `footer`) + `QPkiGroup`
+  (filets entre enfants, orientation horizontal|vertical, surface). Noms kebab : `<q-pki>`,
+  `<q-pki-group>`.
+- **`lib/kpi.ts`** (pur, 21 tests — `lib/kpi.test.ts`) : `kpiTrendState(value, goodDirection,
+  threshold)` → `{flat, rising, tone: good|bad|flat|neutral}` (goodDirection up par défaut,
+  `down` pour churn/latence/coût, `none` → neutral, |v|≤threshold → flat) ;
+  `kpiTrendText` (signe `+`/`−` U+2212, 1 décimale, `%` ; fr : virgule + espace insécable) ;
+  `kpiTrendSpoken` (phrase lecteur d'écran « Up 7.8 percent, last 30d » / « En hausse de
+  7,8 %, … ») ; `kpiLabels`, `kpiDecimal` ; `kpiProgress(value, max)` → `{share, percent}` ;
+  `kpiSparkline(values, {width:100,height:40,padding:3})` → `{path, areaPath, points, min,
+  max}` (courbe cubique lissée, points de contrôle au tiers, ligne plate si valeurs égales,
+  1 point centré) ; `kpiLastValue`.
+- **`components/QPki.vue`** : props title, icon, iconTone (neutral|good|bad|flat),
+  value (string | number → Intl.NumberFormat selon la langue de l'app), trend (nombre signé),
+  trendVariant (text|badge), trendCaption, trendFormat(v), goodDirection, threshold,
+  color (primary|info|positive|warning|negative|hex → var CSS `--q-pki-color` via
+  colorValue), data, filled, chartHeight (56), layout (below|inline), progress,
+  progressMax, progressLabel, showProgressLabel, surface (true défaut), footer, ariaLabel.
+  - **Structure** : si `icon` ou slot `actions` → en-tête (tuile icône teintée 32px radius
+    10 + titre + actions) ; sinon le titre est empilé dans le bloc stat au-dessus de la
+    valeur (forme des aperçus). `layout="inline"` : svg 128px fixe à droite du stat
+    (alignement des tracés en colonne) ; `below` : svg pleine largeur sous tout.
+  - **Icônes via `QIcon`** (et PAS `<Icon>` de @iconify/vue directement) : QIcon passe
+    `ssr` → le `<path>` sort au SSR (sans ça, coquille vide `viewBox 0 0 16 16`).
+  - SVG sparkline : `viewBox="0 0 100 40" preserveAspectRatio="none"`,
+    `vector-effect: non-scaling-stroke`, aire `opacity .12`, `role="img" aria-label="Trend"`.
+  - Tendance : `role="img" :aria-label="spoken"` sur l'élément ; badge = flèche 12px
+    (icons.arrowUp/arrowDown/minus) + pastille `color-mix(... 14%, transparent)`.
+  - Progression : `role="progressbar"` aria-valuemin/max/now, piste 8px arrondie teintée 16 %.
+- **`components/QPkiGroup.vue`** : props orientation (horizontal défaut | vertical),
+  surface (false). CSS : `> * + *` porte le filet + padding, `> *:not(:last-child)` l'autre
+  padding → jamais de trait après le dernier ; horizontal : `> * { flex: 1 1 0; min-width: 0 }`.
+  Dans un groupe → `:surface="false"` sur les cartes (comme la réf).
+- **CSS** : bloc en fin de main.css (`.q-pki`, `--surface` (padding 20, border, radius
+  `--q-radius-lg`), `__header`, `__icon[--tone]`, `__title`, `__actions`, `__content[--inline]`,
+  `__stat`, `__value` (24px/700/tabular-nums), `__trend[--tone][--badge]`, `__caption`
+  (margin-left 4px — ⚠️ l'espace en tête du `<span>` est supprimé par le compilateur Vue),
+  `__chart[--inline]`, `__chart-line`, `__chart-area`, `__progress*`, `__footer`,
+  `.q-pki-group*`).
+- **Icônes** : `lib/iconSet.ts` régénéré (le JSDoc de QPki cite `lucide:dollar-sign`, scanné
+  par `iconSet.test.ts`) → 78 → 79 icônes + 4 alias.
+- **Exports** : générateur (QPki, QPkiGroup) + bloc manuel lib/kpi (8 fns + 7 types).
+- **Docs** : `4.components/pki.md` (titre « PKI », icône `lucide:chart-line`) + démo
+  `DnaxDemoPki.vue` (demos `overview` (panneau + groupe vertical), `inline`, `trends`
+  (badge, down, none, threshold/flat, nombre 12480), `progress`, `group` (horizontal)).
+
+**Vérif** : `bun test packages/ui/lib` → 864 pass / 0 fail ; SSR dev curl (arrêté) :
+`/docs/components/pki` → 200 (q-pki×250, tons good/bad/neutral/flat, badge + flèche,
+chemins d'icône rendus, `12480 → 12,480`) ; build `bun run generate` exit 0 (page + llms.txt).

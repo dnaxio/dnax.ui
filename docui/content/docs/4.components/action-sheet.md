@@ -96,6 +96,31 @@ option's `value` — or the option object itself when no `value` is set. The can
 button emits `@cancel`; its default label is `Annuler` — pass a string to change
 it (e.g. `cancel="Dismiss"`) or `cancel="false"` to hide it.
 
+### Swipe to dismiss
+
+Add `swipeable` to let the user drag the panel down with the finger (or the mouse) to
+close it. A grab handle is shown at the top, the panel follows the drag and springs back
+if released before `drag-threshold` (80 px by default). A swipe past the threshold
+closes the sheet and emits `@cancel` — like the backdrop, Escape or the cancel button.
+The gesture is disabled while `persistent` is set.
+
+::prose-show-case
+<dnax-demo-action-sheet demo="swipe"></dnax-demo-action-sheet>
+
+#code
+
+```vue
+<q-action-sheet
+  v-model="open"
+  title="Swipe down to dismiss"
+  swipeable
+  :options="options"
+  @select="onSelect"
+  @cancel="onCancel"
+/>
+```
+::
+
 ### API
 
 <dnax-api name="QActionSheet"></dnax-api>

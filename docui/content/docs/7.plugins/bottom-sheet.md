@@ -32,7 +32,7 @@ The providers are rendered automatically by the outermost `<q-config-provider>`:
 ```html
 <q-config-provider>
   <!-- rend automatiquement QDialogProvider, QNotifyProvider, QLoadingProvider,
-       QBottomSheetProvider et QImagePreviewProvider -->
+       QBottomSheetProvider, QImagePreviewProvider et QCameraProvider -->
   <NuxtPage />
 </q-config-provider>
 ```

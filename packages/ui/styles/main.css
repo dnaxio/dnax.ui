@@ -5978,6 +5978,38 @@ a.q-breadcrumbs__el:hover {
   color: #fff;
 }
 
+/* Swipe to dismiss (prop `swipeable`) : le panneau suit le doigt puis revient en place */
+.q-action-sheet__panel--swipeable {
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.25s ease;
+}
+
+.q-action-sheet__panel--swipeable.q-action-sheet__panel--dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.q-action-sheet__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0 0 10px;
+  cursor: grab;
+}
+
+.q-action-sheet__handle-bar {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: rgb(0 0 0 / 0.25);
+}
+
+.q-action-sheet__panel--dark .q-action-sheet__handle-bar {
+  background-color: rgb(255 255 255 / 0.3);
+}
+
 .q-action-sheet__title {
   margin: 0 8px 8px;
   font-size: 13px;
@@ -7315,6 +7347,74 @@ a.q-breadcrumbs__el:hover {
 
 .q-dialog__content--right {
   border-radius: var(--q-radius) 0 0 var(--q-radius);
+}
+
+/* Swipe to dismiss (prop `swipeable`) : poignée sur le bord intérieur, le panneau suit
+   le doigt puis revient en place si le seuil n'est pas atteint. */
+.q-dialog__content--swipeable {
+  position: relative;
+  transition: transform 0.25s ease;
+}
+
+.q-dialog__content--swipeable.q-dialog__content--dragging {
+  transition: none;
+}
+
+.q-dialog__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 8px 0 2px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.q-dialog__content--dragging .q-dialog__handle {
+  cursor: grabbing;
+}
+
+.q-dialog__handle-bar {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: rgb(0 0 0 / 0.25);
+}
+
+.dark .q-dialog__handle-bar {
+  background-color: rgb(255 255 255 / 0.3);
+}
+
+/* position top : le panneau sort par le haut → poignée en bas (dernier enfant du flex) */
+.q-dialog__handle--up {
+  order: 1;
+  padding: 2px 0 8px;
+}
+
+/* position left / right : poignée verticale sur le bord intérieur du tiroir */
+.q-dialog__handle--left,
+.q-dialog__handle--right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  padding: 0;
+  z-index: 2;
+}
+
+.q-dialog__handle--left {
+  right: 0;
+}
+
+.q-dialog__handle--right {
+  left: 0;
+}
+
+.q-dialog__handle--left .q-dialog__handle-bar,
+.q-dialog__handle--right .q-dialog__handle-bar {
+  width: 4px;
+  height: 36px;
 }
 
 /* safe-area : l'encoche en haut est gérée par le header, la barre d'accueil en bas par le footer */
@@ -11946,5 +12046,1258 @@ a.q-breadcrumbs__el:hover {
 @media (prefers-reduced-motion: reduce) {
   .q-numeric-keyboard__dot--pop {
     animation: none;
+  }
+}
+
+/* ===== QCamera — appareil photo / caméra plein écran ===== */
+.q-camera {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  background-color: #000;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.q-camera__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.q-camera__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background-color: #000;
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+/* Grille des tiers */
+.q-camera__grid {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.q-camera__grid span {
+  position: absolute;
+  background-color: rgb(255 255 255 / 0.35);
+}
+
+.q-camera__grid span:nth-child(1) {
+  left: 33.333%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.q-camera__grid span:nth-child(2) {
+  left: 66.666%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.q-camera__grid span:nth-child(3) {
+  top: 33.333%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.q-camera__grid span:nth-child(4) {
+  top: 66.666%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+/* Barre haute : fermer / titre / réglages */
+.q-camera__top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px 0;
+  padding-top: calc(14px + env(safe-area-inset-top));
+}
+
+.q-camera__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-camera__title--recording::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background-color: #ff3b30;
+  vertical-align: middle;
+  animation: q-camera-pulse 1.2s ease-in-out infinite;
+}
+
+.q-camera__top-spacer {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+
+/* Boutons ronds (fermer, réglages, flash, bascule, zoom, mode, résultat) */
+.q-camera__round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background-color: rgb(28 28 30 / 0.72);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+}
+
+.q-camera__round svg {
+  width: 22px;
+  height: 22px;
+}
+
+.q-camera__round:hover {
+  background-color: rgb(28 28 30 / 0.9);
+}
+
+.q-camera__round:active {
+  transform: scale(0.94);
+}
+
+.q-camera__round:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.q-camera__round--off {
+  color: rgb(255 255 255 / 0.75);
+}
+
+.q-camera__round--active {
+  background-color: #fff;
+  color: #111;
+}
+
+.q-camera__zoom {
+  font-size: 14px;
+}
+
+.q-camera__round--confirm {
+  background-color: #fff;
+  color: #111;
+}
+
+.q-camera__round--confirm:hover {
+  background-color: #f0f0f0;
+}
+
+/* Colonne de droite : flash / bascule / zoom / mode */
+.q-camera__side {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transform: translateY(-50%);
+}
+
+/* Panneau de réglages (engrenage) */
+.q-camera__settings {
+  position: absolute;
+  top: calc(70px + env(safe-area-inset-top));
+  right: 14px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background-color: rgb(28 28 30 / 0.92);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  font-size: 14px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.q-camera__setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.q-camera__switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.25);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.q-camera__switch--on {
+  background-color: #34c759;
+}
+
+.q-camera__switch-dot {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #fff;
+  transition: transform 0.15s ease;
+}
+
+.q-camera__switch--on .q-camera__switch-dot {
+  transform: translateX(16px);
+}
+
+.q-camera__chips {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.q-camera__chip {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.15);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.q-camera__chip--on {
+  background-color: #fff;
+  color: #111;
+}
+
+/* Démarrage / erreur */
+.q-camera__state {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+.q-camera__state--error {
+  background-color: #000;
+}
+
+.q-camera__error-icon {
+  width: 42px;
+  height: 42px;
+  opacity: 0.7;
+}
+
+.q-camera__error-text {
+  margin: 0;
+  max-width: 280px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.q-camera__retry {
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Compte à rebours du retardateur */
+.q-camera__countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 96px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 4px 24px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+/* Obturateur */
+.q-camera__bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 0;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
+.q-camera__shutter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background-color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 16px rgb(0 0 0 / 0.35);
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.q-camera__shutter:active {
+  transform: scale(0.94);
+}
+
+.q-camera__shutter:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.q-camera__shutter-inner {
+  display: block;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background-color: #d4d4d4;
+  transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease, background-color 0.2s ease;
+}
+
+/* Mode vidéo : pastille rouge ; enregistrement : carré rouge */
+.q-camera__shutter--video .q-camera__shutter-inner {
+  width: 46px;
+  height: 46px;
+  background-color: #ff3b30;
+}
+
+.q-camera__shutter--recording .q-camera__shutter-inner {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+/* Écran de résultat */
+.q-camera__result {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background-color: #000;
+}
+
+.q-camera__result-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: #000;
+}
+
+.q-camera__result-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px 0;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.q-camera__result-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.q-camera__result-bar .q-camera__round {
+  width: 52px;
+  height: 52px;
+}
+
+/* Transition d'ouverture / fermeture */
+.q-camera-fade-enter-active,
+.q-camera-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.q-camera-fade-enter-from,
+.q-camera-fade-leave-to {
+  opacity: 0;
+}
+
+@keyframes q-camera-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-camera__title--recording::before {
+    animation: none;
+  }
+}
+
+/* ===== QSectionRail — rail de navigation de sections =====
+   Rail replié : une barre par section, collée à un bord de la zone cible (fenêtre,
+   div scrollable, QScrollArea…). La barre active est la plus longue et la plus
+   lumineuse ; ses voisines gardent une partie de l'éclat. La liste étiquetée se
+   déploie au clic / au survol et se pose à côté du rail. */
+.q-section-rail__anchor {
+  display: none;
+}
+
+.q-section-rail {
+  position: fixed;
+  z-index: var(--q-section-rail-z, 900);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none; /* seul le déclencheur (et le panneau) reçoivent les clics */
+}
+
+.q-section-rail--top {
+  justify-content: flex-start;
+}
+
+.q-section-rail--bottom {
+  justify-content: flex-end;
+}
+
+.q-section-rail__trigger {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  margin: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--card, #fff) 82%, transparent);
+  color: var(--foreground, #1d1d1d);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  pointer-events: auto;
+  font: inherit;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.q-section-rail__trigger:hover {
+  background-color: color-mix(in srgb, var(--card, #fff) 96%, transparent);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+
+.q-section-rail__trigger:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: 2px;
+}
+
+.q-section-rail--left .q-section-rail__trigger {
+  align-items: flex-start;
+}
+
+.q-section-rail__bar {
+  display: block;
+  height: 3px;
+  border-radius: 999px;
+  background-color: currentColor;
+  opacity: 0.28;
+  transition: width 0.22s ease, opacity 0.22s ease;
+}
+
+.q-section-rail__bar--near {
+  opacity: 0.52;
+}
+
+.q-section-rail__bar--active {
+  opacity: 1;
+}
+
+/* Liste déployée — ancrée à côté du rail, alignée sur `align` */
+.q-section-rail__panel {
+  position: absolute;
+  z-index: 1;
+  min-width: 200px;
+  max-width: min(78vw, 320px);
+  max-height: min(70vh, 420px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: 14px;
+  background-color: color-mix(in srgb, var(--card, #fff) 94%, transparent);
+  color: var(--foreground, #1d1d1d);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+}
+
+.q-section-rail--right .q-section-rail__panel {
+  right: calc(100% + 8px);
+}
+
+.q-section-rail--left .q-section-rail__panel {
+  left: calc(100% + 8px);
+}
+
+.q-section-rail--center .q-section-rail__panel {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.q-section-rail--bottom .q-section-rail__panel {
+  bottom: 0;
+}
+
+.q-section-rail--top .q-section-rail__panel {
+  top: 0;
+}
+
+.q-section-rail__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.q-section-rail__item:hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.q-section-rail__item:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: -2px;
+}
+
+.q-section-rail__item-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background-color: currentColor;
+  opacity: 0.28;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.q-section-rail__item--near .q-section-rail__item-dot {
+  opacity: 0.52;
+}
+
+.q-section-rail__item--active {
+  color: var(--primary, #1976d2);
+  background-color: color-mix(in srgb, var(--primary, #1976d2) 10%, transparent);
+  font-weight: 600;
+}
+
+.q-section-rail__item--active .q-section-rail__item-dot {
+  opacity: 1;
+}
+
+.q-section-rail__item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Déploiement : le panneau glisse depuis le rail + fondu */
+.q-section-rail-right-enter-active,
+.q-section-rail-right-leave-active,
+.q-section-rail-left-enter-active,
+.q-section-rail-left-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.q-section-rail-right-enter-from,
+.q-section-rail-right-leave-to {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.q-section-rail-left-enter-from,
+.q-section-rail-left-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-section-rail__bar,
+  .q-section-rail__trigger,
+  .q-section-rail__item,
+  .q-section-rail-right-enter-active,
+  .q-section-rail-right-leave-active,
+  .q-section-rail-left-enter-active,
+  .q-section-rail-left-leave-active {
+    transition: none;
+  }
+}
+
+/* ===== QIndexBar — barre d'index (liste indexée + barre latérale A–Z) =====
+   Liste groupée par index (QIndexAnchor) avec une barre latérale de lettres :
+   un appui (ou un glissement du doigt) sur une lettre fait défiler jusqu'à l'ancre
+   correspondante ; la lettre de la section lue est mise en évidence. */
+.q-index-bar {
+  position: relative;
+}
+
+.q-index-bar__sidebar {
+  position: fixed;
+  z-index: var(--q-index-bar-sidebar-z, 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 2px;
+  transform: translateY(-50%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.q-index-bar__sidebar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.q-index-bar__index {
+  display: block;
+  min-width: 18px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--q-index-bar-index-color, var(--muted-foreground, rgb(0 0 0 / 0.6)));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.q-index-bar__index:not(.q-index-bar__index--active):hover {
+  color: var(--foreground, #1d1d1d);
+}
+
+.q-index-bar__index:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: 0;
+}
+
+.q-index-bar__index--active {
+  color: var(--q-index-bar-highlight, var(--primary, #1976d2));
+  font-weight: 700;
+}
+
+/* Ancre de section (un <q-index-anchor index="A" /> par groupe) */
+.q-index-anchor {
+  padding: 0 16px;
+  background-color: var(--q-index-anchor-bg, transparent);
+  color: var(--foreground, #1d1d1d);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 32px;
+  transition: color 0.15s ease;
+}
+
+/* Collée en haut du conteneur scrollable (prop `sticky` de la barre) : elle recouvre
+   le contenu qui défile dessous — d'où le fond opaque, surchargeable via
+   `--q-index-anchor-sticky-bg`. */
+.q-index-anchor--sticky {
+  position: sticky;
+  top: var(--q-index-anchor-offset, 0px);
+  z-index: var(--q-index-anchor-z, 1);
+  background-color: var(--q-index-anchor-sticky-bg, var(--background, #fff));
+}
+
+.q-index-anchor--sticky.q-index-anchor--active {
+  color: var(--q-index-bar-highlight, var(--primary, #1976d2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-index-bar__index,
+  .q-index-anchor {
+    transition: none;
+  }
+}
+
+/* ===== QHeatmap — calendrier de contribution (cases par jour) =====
+   Semaines en colonnes, jours en lignes ; libellés de mois au-dessus, de jours à
+   gauche, indicateur « moins → plus » en bas. Paliers : thème intégré (green, blue,
+   orange, purple, red) ou `activeColors` ; le vide prend `minimumColor`. */
+.q-heatmap {
+  --q-heatmap-cell: 11px;
+  --q-heatmap-gap-x: 3px;
+  --q-heatmap-gap-y: 3px;
+  --q-heatmap-radius: 2px;
+  --q-heatmap-font: 11px;
+  --q-heatmap-empty: rgb(0 0 0 / 0.07);
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+  font-size: var(--q-heatmap-font);
+  line-height: 1;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.dark .q-heatmap {
+  --q-heatmap-empty: rgb(255 255 255 / 0.08);
+}
+
+.q-heatmap--small {
+  --q-heatmap-cell: 10px;
+  --q-heatmap-gap-x: 2px;
+  --q-heatmap-gap-y: 2px;
+  --q-heatmap-font: 10px;
+}
+
+.q-heatmap--large {
+  --q-heatmap-cell: 12px;
+  --q-heatmap-gap-x: 3px;
+  --q-heatmap-gap-y: 3px;
+  --q-heatmap-font: 12px;
+}
+
+.q-heatmap__content {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  overscroll-behavior: contain;
+}
+
+.q-heatmap__grid {
+  display: grid;
+  column-gap: var(--q-heatmap-gap-x);
+  row-gap: var(--q-heatmap-gap-y);
+  width: max-content;
+}
+
+.q-heatmap__month-label {
+  align-self: end;
+  padding-bottom: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--q-heatmap-font);
+  line-height: 1;
+}
+
+.q-heatmap__weekday-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 5px;
+  white-space: nowrap;
+  font-size: var(--q-heatmap-font);
+  line-height: 1;
+}
+
+.q-heatmap__cell {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--q-heatmap-radius);
+  background-color: var(--q-heatmap-empty);
+  transition: transform 0.1s ease;
+}
+
+.q-heatmap__cell--blank {
+  background-color: transparent;
+}
+
+.q-heatmap__cell--clickable {
+  cursor: pointer;
+}
+
+.q-heatmap__cell--clickable:hover {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 1px var(--foreground, #1d1d1d);
+}
+
+/* Chargement : une vague de luminosité traverse les semaines */
+.q-heatmap__cell--loading {
+  animation: q-heatmap-loading 1.6s ease-in-out infinite;
+}
+
+@keyframes q-heatmap-loading {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.q-heatmap__empty {
+  margin: 0;
+  font-size: var(--q-heatmap-font);
+}
+
+.q-heatmap__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.q-heatmap__indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: var(--q-heatmap-font);
+}
+
+.q-heatmap__swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--q-heatmap-gap-x);
+}
+
+.q-heatmap__swatch {
+  display: block;
+  width: var(--q-heatmap-cell);
+  height: var(--q-heatmap-cell);
+  border-radius: var(--q-heatmap-radius);
+  background-color: var(--q-heatmap-empty);
+}
+
+.q-heatmap__tooltip {
+  position: fixed;
+  z-index: 9999;
+  transform: translate(-50%, calc(-100% - 6px));
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background-color: var(--q-tooltip-bg, #3a3a3a);
+  color: var(--q-tooltip-fg, #fff);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-heatmap__cell,
+  .q-heatmap__cell--loading {
+    transition: none;
+    animation: none;
+  }
+  .q-heatmap__cell--clickable:hover {
+    transform: none;
+  }
+}
+
+/* ===== QPki — carte de métrique (KPI) =====
+   Le nombre est le message, la sparkline la note de bas de page : titre discret,
+   valeur forte, tendance teintée par le SENS du mouvement (pas par son signe),
+   sparkline sous tout ou dans une colonne fixe à droite (`layout="inline"`). */
+.q-pki {
+  --q-pki-color: var(--primary, #1976d2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--foreground, #1d1d1d);
+}
+
+.q-pki--surface {
+  padding: 20px;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: var(--q-radius-lg, 16px);
+  background-color: var(--card, #fff);
+  color: var(--card-foreground, var(--foreground, #1d1d1d));
+}
+
+/* En-tête : tuile d'icône teintée, titre, actions */
+.q-pki__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.q-pki__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background-color: var(--muted, rgb(0 0 0 / 0.06));
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-pki__icon-glyph,
+.q-pki__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.q-pki__icon--good {
+  background-color: color-mix(in srgb, var(--positive, #21ba45) 14%, transparent);
+  color: var(--positive, #21ba45);
+}
+
+.q-pki__icon--bad {
+  background-color: color-mix(in srgb, var(--negative, #c10015) 14%, transparent);
+  color: var(--negative, #c10015);
+}
+
+.q-pki__icon--flat {
+  background-color: var(--muted, rgb(0 0 0 / 0.06));
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-pki__icon--neutral {
+  background-color: var(--muted, rgb(0 0 0 / 0.06));
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+/* Le titre reste discret : la valeur est ce qu'on lit */
+.q-pki__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-pki__header .q-pki__title {
+  flex: 1 1 auto;
+}
+
+.q-pki__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Ligne du nombre : bloc stat à gauche, sparkline inline à droite */
+.q-pki__content {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.q-pki__content--inline {
+  align-items: center;
+  gap: 16px;
+}
+
+.q-pki__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.q-pki__value {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground, #1d1d1d);
+}
+
+/* Tendance : une ligne colorée sous le nombre (text) ou une pastille avec flèche (badge) */
+.q-pki__trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.q-pki__trend--badge {
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.q-pki__trend--good {
+  color: var(--positive, #21ba45);
+}
+
+.q-pki__trend--bad {
+  color: var(--negative, #c10015);
+}
+
+.q-pki__trend--flat,
+.q-pki__trend--neutral {
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-pki__trend--badge.q-pki__trend--good {
+  background-color: color-mix(in srgb, var(--positive, #21ba45) 14%, transparent);
+}
+
+.q-pki__trend--badge.q-pki__trend--bad {
+  background-color: color-mix(in srgb, var(--negative, #c10015) 14%, transparent);
+}
+
+.q-pki__trend--badge.q-pki__trend--flat,
+.q-pki__trend--badge.q-pki__trend--neutral {
+  background-color: var(--muted, rgb(0 0 0 / 0.06));
+}
+
+.q-pki__trend-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.q-pki__caption {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+/* Sparkline : le repère 100×40 est étiré à la taille du svg ; vector-effect garde
+   l'épaisseur du trait constante malgré l'étirement. */
+.q-pki__chart {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.q-pki__chart--inline {
+  flex: 0 0 128px;
+  width: 128px;
+  max-width: 128px;
+}
+
+.q-pki__chart-line {
+  fill: none;
+  stroke: var(--q-pki-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.q-pki__chart-area {
+  fill: var(--q-pki-color);
+  opacity: 0.12;
+}
+
+/* Progression vers une cible */
+.q-pki__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.q-pki__progress-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.q-pki__progress-label {
+  font-weight: 500;
+}
+
+.q-pki__progress-percent {
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  font-variant-numeric: tabular-nums;
+}
+
+.q-pki__progress-track {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--q-pki-color) 16%, transparent);
+}
+
+.q-pki__progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--q-pki-color);
+  transition: width 0.3s ease;
+}
+
+.q-pki__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+/* ===== QPkiGroup — plusieurs métriques en un panneau, séparées par un filet =====
+   Le filet ne s'insère qu'entre deux enfants (jamais après le dernier) ; le
+   remplissage est porté par les enfants pour que le trait coure toute la hauteur. */
+.q-pki-group {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--q-radius-lg, 16px);
+}
+
+.q-pki-group--surface {
+  padding: 20px;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: var(--q-radius-lg, 16px);
+  background-color: var(--card, #fff);
+  color: var(--card-foreground, var(--foreground, #1d1d1d));
+}
+
+.q-pki-group--horizontal {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.q-pki-group--horizontal > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.q-pki-group--horizontal > * + * {
+  padding-left: 16px;
+  border-left: 1px solid var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-pki-group--horizontal > *:not(:last-child) {
+  padding-right: 16px;
+}
+
+.q-pki-group--vertical {
+  flex-direction: column;
+}
+
+.q-pki-group--vertical > * + * {
+  padding-top: 16px;
+  border-top: 1px solid var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-pki-group--vertical > *:not(:last-child) {
+  padding-bottom: 16px;
+}
+
+/* Dans un groupe, les cartes perdent leur surface (`surface=false`) : le groupe
+   (ou son parent, s'il a `surface`) porte le cadre, le filet ne s'insère qu'entre
+   les enfants — jamais de trait après le dernier. */
+@media (prefers-reduced-motion: reduce) {
+  .q-pki__progress-fill {
+    transition: none;
   }
 }
