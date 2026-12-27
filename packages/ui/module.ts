@@ -152,7 +152,9 @@ export default defineNuxtModule<DnaxUiModuleOptions>({
         path: resolvePath("./components"),
         prefix: "", // pas de préfixe : QBtn.vue → <q-btn>
         pathPrefix: false, // pas de préfixe par sous-dossier
-        ignore: ["**/internal/**"], // composants internes : non auto-importés
+        // Internes non auto-importés + fichiers privés préfixés `_` (même convention que
+        // `generate-exports.ts`, qui les exclut de `index.ts`)
+        ignore: ["**/internal/**", "**/_*.vue"],
       })
     }
 

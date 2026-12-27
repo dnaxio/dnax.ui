@@ -6,7 +6,6 @@
 // ou import direct :
 //   import { $q } from "@dnax/ui"  →  $q.dialog.open(...)
 import { inject, markRaw, ref } from "vue"
-import { h } from "vue"
 import type { App, Component, InjectionKey, Ref } from "vue"
 import { toast } from "vue-sonner"
 import type { ExternalToast } from "vue-sonner"
@@ -14,6 +13,18 @@ import QNotifyToast from "../components/QNotifyToast.vue"
 import { platform, qBreakpoints } from "./platform"
 import { screen } from "./screen"
 import { loading } from "./loading"
+import type { RadiusProp } from "./useComponentProps"
+import {
+  notifyKey,
+  notifySeverity,
+  resolveNotifyMessage,
+  setNotifyTheme,
+  type NotifyMessageSpec,
+  type NotifyProgress,
+  type NotifyTheme,
+  type NotifyType,
+} from "./notify"
+export type { NotifyMessageSpec, NotifyProgress, NotifyTheme, NotifyType } from "./notify"
 import { localStorage, sessionStorage } from "./storage"
 import { network } from "./network"
 import { wakeLock } from "./wakeLock"
@@ -330,72 +341,250 @@ export interface NotifyOptions {
   message: string
   /** Sous-texte (caption Quasar) */
   caption?: string
-  /** Icône Iconify (ex. : "lucide:info") */
+  /** Icône Iconify (ex. : "lucide:info") — sinon celle du type */
   icon?: string
-  /** Couleur de fond : token (primary, negative…) ou hex */
+  /** Couleur d'accent : token (primary, negative…) ou hex — sinon celle du type */
   color?: string
-  /** Type → couleur riche sonner. Tokens Quasar acceptés : positive = success,
-   *  negative = error, warning, info (success/error aussi acceptés). */
-  type?: "default" | "success" | "error" | "warning" | "info" | "positive" | "negative"
+  /** Type → couleur, icône et pastille. Alias Quasar acceptés : positive = success,
+   *  negative = error. */
+  type?: NotifyType
   /** Position (défaut : bottom-right, celle du QNotifyProvider) */
   position?: ExternalToast["position"]
-  /** Durée d'affichage en ms (défaut : 4000) */
+  /** Durée d'affichage en ms (défaut : 4000 ; 0 = reste jusqu'à fermeture) */
   timeout?: number
-  /** Bouton(s) d'action — la première est affichée */
+  /** Bouton(s) d'action — le clic ferme la notification */
   actions?: { label: string; handler: () => void }[]
+  /**
+   * Barre de progression — **aucune par défaut** :
+   * - absent ou `false` → pas de barre ;
+   * - nombre 0–100 → barre déterminée à cette largeur (pilotée par `update()`) ;
+   * - `true` → barre du **temps restant** (elle se vide avec `timeout`) ;
+   * - `"indeterminate"` → barre qui balaie (activité, sans pourcentage).
+   */
+  progress?: NotifyProgress
+  /** Bouton « fermer » en haut à droite (défaut : true) */
+  showCloseButton?: boolean
+  /** Clé de la notification : refaire un appel avec le même `id` **met à jour** le toast
+   *  affiché (et relance son minuteur) au lieu d'en empiler un second. */
+  id?: string | number
+  /** Empêcher les doublons (même type + message + caption) — défaut : true.
+   *  `false` = un toast neuf à chaque appel. */
+  dedupe?: boolean
+  /** État « chargement » : spinner à la place de l'icône + barre indéterminée */
+  loading?: boolean
+  /** Ne peut pas être fermé (ni clic, ni glissement) */
+  dismissible?: boolean
+  /** Thème visuel de ce toast (`system` | `highlight` | `pastel` | `material` | `dark` |
+   *  `slate`) — par défaut le thème global du `QNotifyProvider` (`system`). */
+  theme?: NotifyTheme
+  /** Coins arrondis du toast : `true` = md, ou `none|xs|sm|md|lg` — par défaut le radius
+   *  du q-config-provider (`componentProps.QNotifyToast` puis `componentProps.default`),
+   *  sinon 14px. */
+  radius?: RadiusProp
 }
 
 export interface NotifyController {
+  /** Identifiant du toast (à repasser en `id` pour le mettre à jour) */
+  id: string | number
   /** Ferme la notification immédiatement */
   dismiss: () => void
+  /** Met à jour le toast en place (message, progression, type, timeout…) */
+  update: (patch: Partial<NotifyOptions>) => void
 }
 
-function notify(opts: NotifyOptions): NotifyController {
-  const { message, caption, icon, color, type = "default", position, timeout, actions } = opts
-  const action = actions?.[0]
-  const data: ExternalToast = {
-    description: caption,
-    duration: timeout ?? 4000,
+/** Message d'une étape de `$q.notify.promise` : chaîne, objet partiel ou fonction de la
+ *  valeur (succès) / de l'erreur (échec). */
+export interface NotifyPromiseOptions<T = unknown>
+  extends Omit<NotifyOptions, "message" | "type" | "loading" | "progress" | "actions"> {
+  /** Message pendant l'attente (toast de chargement, sans fermeture auto) */
+  loading: string
+  /** Message (ou options) affiché(s) quand la promesse réussit */
+  success: NotifyMessageSpec<T>
+  /** Message (ou options) affiché(s) quand la promesse échoue */
+  error: NotifyMessageSpec<unknown>
+}
+
+export interface NotifyPromiseController<T = unknown> extends NotifyController {
+  /** La promesse suivie (résout avec la valeur, rejette avec l'erreur) */
+  promise: Promise<T>
+}
+
+/** Compteur de nonces : chaque `$q.notify` ré-arme le minuteur du toast (même à id égal) */
+let notifyNonce = 0
+/** Compteur pour les identifiants uniques (dedupe: false, promesses sans id) */
+let notifySeq = 0
+
+/**
+ * Affiche une notification (rendu `QNotifyToast` via `toast.custom`).
+ * `forcedId` sert aux mises à jour en place (promesse, `controller.update`).
+ */
+function showNotify(opts: NotifyOptions, forcedId?: string | number): NotifyController {
+  const {
+    message,
+    caption,
+    icon,
+    color,
+    type = "default",
     position,
-    icon: icon ? h(icon) : undefined,
-  }
+    timeout = 4000,
+    actions,
+    progress,
+    showCloseButton = true,
+    dedupe = true,
+    loading = false,
+    dismissible = true,
+    theme,
+    radius,
+  } = opts
 
-  // Tokens Quasar → types sonner : positive = success, negative = error
-  const sonnerType =
-    type === "positive" ? "success" : type === "negative" ? "error" : type
+  const id =
+    forcedId ??
+    (dedupe ? notifyKey(opts) : `q-notify:${Date.now()}:${notifySeq++}`)
 
-  let id: string | number | undefined
-
-  if (color && sonnerType === "default") {
-    // Couleur Quasar custom → rendu custom (QNotifyToast)
-    id = toast.custom(QNotifyToast, {
-      ...data,
+  const send = (current: NotifyOptions) => {
+    toast.custom(QNotifyToast, {
+      id,
+      // Le toast gère lui-même sa durée (barre « temps restant » + fermeture) : sonner
+      // ne relance pas son minuteur sur une mise à jour en place. Infinity = jamais lui.
+      duration: Infinity,
+      position: current.position ?? position,
+      dismissible,
       componentProps: {
-        message,
-        caption,
-        icon,
-        color,
-        actionLabel: action?.label,
-        onAction: action ? () => action.handler() : undefined,
+        message: current.message,
+        caption: current.caption,
+        icon: current.icon,
+        color: current.color,
+        type: notifySeverity(current.type),
+        progress: current.progress,
+        theme: current.theme ?? theme,
+        radius: current.radius ?? radius,
+        loading: current.loading ?? false,
+        timeout: current.timeout ?? timeout,
+        showCloseButton: current.showCloseButton ?? true,
+        actions: current.actions,
+        nonce: ++notifyNonce,
         onDismiss: () => toast.dismiss(id),
       },
     })
   }
-  else {
-    const toasts = {
-      success: toast.success,
-      error: toast.error,
-      warning: toast.warning,
-      info: toast.info,
-      default: toast,
-    } as const
-    id = toasts[sonnerType](message, {
-      ...data,
-      action: action ? { label: action.label, onClick: () => action.handler() } : undefined,
-    })
-  }
 
-  return { dismiss: () => toast.dismiss(id) }
+  let state: NotifyOptions = {
+    ...opts,
+    message,
+    type: notifySeverity(type),
+    timeout,
+    actions,
+    progress,
+    showCloseButton,
+    loading,
+    dismissible,
+  }
+  send(state)
+
+  return {
+    id,
+    dismiss: () => toast.dismiss(id),
+    update: (patch: Partial<NotifyOptions>) => {
+      state = { ...state, ...patch }
+      send(state)
+    },
+  }
+}
+
+function notify(opts: NotifyOptions): NotifyController {
+  return showNotify(opts)
+}
+
+/**
+ * Notification de promesse (`type: "promise"`) : affiche `loading` pendant l'attente
+ * (spinner + barre indéterminée, sans fermeture auto) puis met à jour **le même toast**
+ * en succès ou en erreur — le toast ne disparaît jamais pour être recréé.
+ *
+ * ```ts
+ * $q.notify.promise(save(), {
+ *   loading: "Enregistrement…",
+ *   success: (r) => `Enregistré (${r.id})`,
+ *   error: "Échec de l'enregistrement",
+ * })
+ * ```
+ */
+function notifyPromise<T>(
+  promise: Promise<T> | (() => Promise<T>),
+  opts: NotifyPromiseOptions<T>,
+): NotifyPromiseController<T> {
+  const {
+    loading: loadingMessage,
+    success,
+    error,
+    timeout = 4000,
+    icon,
+    color,
+    position,
+    id: givenId,
+    dedupe = true,
+    showCloseButton,
+    caption,
+    dismissible,
+  } = opts
+
+  const id =
+    givenId ?? (dedupe ? notifyKey({ message: loadingMessage, type: "default" }) : `q-notify:promise:${Date.now()}:${notifySeq++}`)
+
+  const controller = showNotify(
+    {
+      message: loadingMessage,
+      caption,
+      icon,
+      color,
+      type: "default",
+      loading: true,
+      timeout: 0, // pas de fermeture tant que la promesse court
+      progress: "indeterminate",
+      position,
+      showCloseButton,
+      dismissible,
+    },
+    id,
+  )
+
+  const settled = Promise.resolve(
+    typeof promise === "function" ? (promise as () => Promise<T>)() : promise,
+  )
+
+  const tracked = settled.then(
+    (value) => {
+      const payload = resolveNotifyMessage(success, value, {
+        message: loadingMessage,
+        type: "success",
+      })
+      controller.update({
+        ...payload,
+        type: payload.type ?? "success",
+        loading: false,
+        progress: undefined,
+        timeout,
+      })
+      return value
+    },
+    (reason) => {
+      const payload = resolveNotifyMessage(error, reason, {
+        message: loadingMessage,
+        type: "error",
+      })
+      controller.update({
+        ...payload,
+        type: payload.type ?? "error",
+        loading: false,
+        progress: undefined,
+        timeout,
+      })
+      throw reason
+    },
+  )
+  // ne jamais laisser une promesse rejetée non gérée si l'appelant ignore `promise`
+  tracked.catch(() => {})
+
+  return { ...controller, promise: tracked }
 }
 
 // API publique : $q.dialog / $q.bottomSheet / $q.notify / $q.imagePreview / $q.camera / $q.platform / $q.breakpoints / $q.screen / $q.loading
@@ -403,8 +592,15 @@ function notify(opts: NotifyOptions): NotifyController {
 // / $q.wakeLock (écran allumé, Screen Wake Lock API)
 // Conventions Quasar : .open() pour les piles (dialog, bottomSheet, imagePreview, camera),
 // .show() pour notify et loading ; méthodes directes pour le stockage.
-const notifyPlugin = notify as typeof notify & { show: typeof notify }
+const notifyPlugin = notify as typeof notify & {
+  show: typeof notify
+  promise: typeof notifyPromise
+  /** Change le thème global des toasts (`system` par défaut) */
+  setTheme: typeof setNotifyTheme
+}
 notifyPlugin.show = notify
+notifyPlugin.promise = notifyPromise
+notifyPlugin.setTheme = setNotifyTheme
 
 export const $q = {
   dialog: {

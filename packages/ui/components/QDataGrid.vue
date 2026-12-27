@@ -400,12 +400,20 @@ const rootClasses = computed(() =>
   ),
 )
 
+/** Alignement effectif d'une colonne : `align` explicite, sinon à droite pour une
+ *  colonne numérique, sinon à gauche. */
+const colAlign = (col: QDataGridColumn): "left" | "center" | "right" =>
+  col.align ?? (col.type === "number" ? "right" : "left")
+
+/** Classe d'alignement — posée sur l'en-tête ET sur les cellules, pour qu'ils restent
+ *  alignés (une colonne numérique a son en-tête à droite, comme ses valeurs). */
+const alignClass = (col: QDataGridColumn) => `q-table__cell--align-${colAlign(col)}`
+
 const cellClasses = (r: number, col: QDataGridColumn, c: number) =>
   cn(
     "q-data-grid__cell",
     col.type === "number" && "q-data-grid__cell--number",
-    col.align === "center" && "q-table__cell--align-center",
-    col.align === "right" && "q-table__cell--align-right",
+    alignClass(col),
     isError(cellValue(r, c)) && "q-data-grid__cell--error",
     isSelected(r, col.name) && "q-data-grid__cell--selected",
     editing.value?.row === r && editing.value?.column === col.name && "q-data-grid__cell--editing",
@@ -434,7 +442,7 @@ const heightCss = computed(() =>
             <th
               v-for="col in columns"
               :key="col.name"
-              :class="[col.headerClass, headerClass]"
+              :class="[col.headerClass, headerClass, alignClass(col)]"
               :style="[{ width: colWidth(col) }, col.headerStyle, headerStyle]"
             >
               {{ col.label ?? col.name }}

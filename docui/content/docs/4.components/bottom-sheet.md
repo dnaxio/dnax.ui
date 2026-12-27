@@ -85,8 +85,14 @@ const openTall = ref(false)
 
 The opener is declared through the `#trigger` slot (rendered next to the sheet),
 and `v-model` keeps the open state in sync. Use `persistent` to disable backdrop /
-Escape dismissal, and `drag-threshold` to tune how far the handle must be dragged
+Escape dismissal, and `drag-threshold` to tune how far the sheet must be dragged
 to close.
+
+On touch devices the **whole panel is swipeable** by default: drag it down from
+anywhere — not only the handle — to dismiss it. The gesture is only captured when
+the content is scrolled to the top (otherwise the native scroll wins), on a mostly
+vertical downward move, and never from a form field. Pass `:swipeable="false"` to
+turn it off (the handle stays draggable).
 
 Three surfaces are available — `translucent` (frosted glass, opacity from
 `--q-translucent-opacity`), **`glass`** (a stronger glassmorphism: very translucent
@@ -159,6 +165,19 @@ const sheet = ref()
 sheet.value.setBreakpoint(0.75) // ramène au point d'ancrage le plus proche
 sheet.value.stepBreakpoint(-1) // un cran plus bas
 sheet.value.breakpoint // 0.5
+```
+
+### Radius
+
+The two top corners follow **`--q-radius`** from `<q-config-provider>` (the same
+`componentProps.default.radius` / `componentProps.QBottomSheet.radius` that drives
+cards), or the component's own `radius` prop (`true` = md, or
+`none | xs | sm | md | lg`). With no radius configured the panel keeps its default
+16px rounding. `rounded="24px"` sets an explicit CSS value (it wins), and
+`rounded="false"` gives square corners.
+
+```vue
+<q-bottom-sheet v-model="open" radius="sm" />
 ```
 
 ### Seamless (no backdrop)

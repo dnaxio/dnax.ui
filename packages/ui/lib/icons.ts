@@ -64,6 +64,10 @@ export const icons = {
   scissors: "lucide:scissors",
   highlighter: "lucide:highlighter",
   info: "lucide:info",
+  bell: "lucide:bell",
+  circleCheck: "lucide:circle-check",
+  circleX: "lucide:circle-x",
+  triangleAlert: "lucide:triangle-alert",
   tableCellsMerge: "lucide:table-cells-merge",
   // — QCamera —
   camera: "lucide:camera",

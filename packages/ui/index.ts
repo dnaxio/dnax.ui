@@ -167,9 +167,13 @@ export type {
   BottomSheetPluginContext,
   NotifyOptions,
   NotifyController,
+  NotifyPromiseOptions,
+  NotifyPromiseController,
+  NotifyMessageSpec,
   CameraOptions,
   CameraController,
 } from "./lib/q"
+export type { NotifySeverity, NotifyType, NotifyProgress, NotifyProgressMode, NotifyTheme } from "./lib/notify"
 export {
   cameraConstraints,
   zoomCrop,

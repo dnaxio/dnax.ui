@@ -13,6 +13,7 @@ import QBottomSheetProvider from "./QBottomSheetProvider.vue"
 import QImagePreviewProvider from "./QImagePreviewProvider.vue"
 import QCameraProvider from "./QCameraProvider.vue"
 import { qConfigKey, qProvidersKey } from "../lib/config"
+import type { NotifyTheme } from "../lib/notify"
 import type { QAppLang, QConfigContext, QTheme, ThemeMode } from "../lib/config"
 import { themeVars } from "../lib/themeVars"
 
@@ -26,6 +27,11 @@ interface Props {
   theme?: QTheme | ThemeMode
   /** Langue appliquée aux composants qui la supportent ("en" | "fr") */
   lang?: QAppLang
+  /** Thème visuel des toasts `$q.notify` : `system` (défaut, suit le clair/sombre de
+   *  l'app), `highlight`, `pastel`, `material`, `dark`, `slate`. Transmis au
+   *  `QNotifyProvider` rendu automatiquement ; surchargeable à l'exécution par
+   *  `$q.notify.setTheme()` ou toast par toast (`$q.notify({ theme })`). */
+  notifyTheme?: NotifyTheme
   /** Rend un div conteneur ; sinon fournit le thème sans élément DOM */
   render?: boolean
   /** Classe(s) additionnelle(s) sur le conteneur */
@@ -37,6 +43,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   theme: () => ({}),
   lang: undefined,
+  notifyTheme: "system",
   render: true,
   class: "",
   style: undefined,
@@ -190,7 +197,7 @@ watch(
 <template>
   <q-dialog-provider v-if="isProvidersRoot">
     <q-bottom-sheet-provider />
-    <q-notify-provider />
+    <q-notify-provider :notify-theme="props.notifyTheme" />
     <q-loading-provider />
     <q-image-preview-provider />
     <q-camera-provider />

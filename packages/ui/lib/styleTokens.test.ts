@@ -303,3 +303,196 @@ describe("en-têtes de panneau : safe-area", () => {
     })
   }
 })
+
+describe("alignement des colonnes de tableau", () => {
+  it("l'alignement de colonne l'emporte sur le `text-align: left` de base des `th`", () => {
+    // `.q-table__table th { text-align: left }` (0,1,1) bat `.q-table__cell--align-right`
+    // (0,1,0) : sans le sélecteur porté par le tableau, l'en-tête restait à gauche pendant
+    // que les cellules passaient à droite/centre.
+    for (const dir of ["left", "center", "right"]) {
+      const selector = `.q-table__table .q-table__cell--align-${dir}`
+      const block = blockAfter(css, selector)
+      expect({ selector, defined: block !== undefined }).toEqual({ selector, defined: true })
+      expect({ selector, align: block!.includes(`text-align: ${dir};`) }).toEqual({
+        selector,
+        align: true,
+      })
+    }
+  })
+
+  it("QDataGrid pose la classe d'alignement sur l'en-tête ET sur les cellules", async () => {
+    const grid = await Bun.file(new URL("../components/QDataGrid.vue", import.meta.url)).text()
+    // en-tête : `[col.headerClass, headerClass, alignClass(col)]`
+    expect(grid).toContain("[col.headerClass, headerClass, alignClass(col)]")
+    // cellules : `alignClass(col)` dans cellClasses
+    expect(grid).toContain("alignClass(col),")
+    // colonne numérique sans `align` → à droite, comme ses valeurs
+    expect(grid).toContain('col.align ?? (col.type === "number" ? "right" : "left")')
+  })
+})
+
+describe("QBottomSheet : swipe tactile par défaut", () => {
+  it("le panneau capte le geste tactile et `swipeable` vaut true par défaut", async () => {
+    const src = await Bun.file(new URL("../components/QBottomSheet.vue", import.meta.url)).text()
+    expect(src).toContain("swipeable: true")
+    expect(src).toContain('@touchstart="onTouchStart"')
+    expect(src).toContain('@touchmove="onTouchMove"')
+    expect(src).toContain('@touchend="onTouchEnd"')
+    expect(src).toContain('@touchcancel="onTouchEnd"')
+    // désactivé seulement si la prop vaut explicitement false
+    expect(src).toContain("if (!props.swipeable || !open.value) return")
+  })
+})
+
+describe("QBottomSheet : radius aligné sur q-config-provider", () => {
+  it("les coins hauts lisent `--q-bottom-sheet-radius` (fallback 16px)", () => {
+    const block = blockAfter(css, "\n.q-bottom-sheet__panel {")
+    expect(block).toBeDefined()
+    expect(block!).toContain(
+      "border-radius: var(--q-bottom-sheet-radius, 16px) var(--q-bottom-sheet-radius, 16px) 0 0;",
+    )
+  })
+
+  it("le composant lit le radius de q-config-provider via useRadius(\"QBottomSheet\")", async () => {
+    const src = await Bun.file(new URL("../components/QBottomSheet.vue", import.meta.url)).text()
+    expect(src).toContain('useRadius("QBottomSheet", () => props.radius)')
+    expect(src).toContain('"--q-bottom-sheet-radius": style["--q-radius"]!')
+    // `rounded` explicite reste prioritaire (carré / valeur CSS)
+    expect(src).toContain('if (props.rounded === false) return { borderRadius: "0" }')
+    expect(src).toContain("if (typeof props.rounded === \"string\") return { borderRadius: props.rounded }")
+  })
+})
+
+describe("QNotify : design « carte » des toasts", () => {
+  const CLASSES = [
+    "q-notify",
+    "q-notify__badge",
+    "q-notify__icon",
+    "q-notify__spinner",
+    "q-notify__body",
+    "q-notify__message",
+    "q-notify__caption",
+    "q-notify__actions",
+    "q-notify__action",
+    "q-notify__close",
+    "q-notify__close-icon",
+    "q-notify__progress",
+    "q-notify__progress--indeterminate",
+  ]
+
+  it("chaque classe du toast est posée par le composant ET stylée par le CSS", async () => {
+    const vue = await Bun.file(new URL("../components/QNotifyToast.vue", import.meta.url)).text()
+    for (const name of CLASSES) {
+      expect({ name, inComponent: vue.includes(name) }).toEqual({ name, inComponent: true })
+      expect({ name, inCss: css.includes(`.${name}`) }).toEqual({ name, inCss: true })
+    }
+  })
+
+  it("la carte (thème `system`) lit les tokens (clair + sombre), pas une couleur en dur", () => {
+    const block = blockAfter(css, "\n.q-notify {")
+    expect(block).toBeDefined()
+    // surface / texte / bordure / légende : variables du thème, remplies par les tokens
+    expect(block!).toContain("--q-notify-bg: var(--card")
+    expect(block!).toContain("--q-notify-fg: var(--card-foreground, var(--foreground")
+    expect(block!).toContain("--q-notify-border: var(--border")
+    expect(block!).toContain("--q-notify-muted: var(--muted-foreground")
+    expect(block!).toContain("background-color: var(--q-notify-bg)")
+    expect(block!).toContain("color: var(--q-notify-fg)")
+    expect(block!).toContain("border: 1px solid var(--q-notify-border)")
+    // la couleur de sévérité passe par la variable posée par le composant
+    expect(block!).toContain("--q-notify-accent")
+    // plus de fond sombre en dur (l'ancien design peignait `#1d1d1d` / `#fff`)
+    expect(block!).not.toContain("background-color: #1d1d1d")
+    expect(block!).not.toContain("background-color: #fff")
+  })
+
+  it("le composant compose le modificateur de barre par mode (`--determinate`, `--timer`…)", async () => {
+    const vue = await Bun.file(new URL("../components/QNotifyToast.vue", import.meta.url)).text()
+    expect(vue).toContain("`q-notify__progress--${progressMode}`")
+  })
+
+  it("la légende utilise la variable secondaire du thème (remplie par le token)", () => {
+    const block = blockAfter(css, ".q-notify__caption {")
+    expect(block).toBeDefined()
+    expect(block!).toContain("var(--q-notify-muted)")
+  })
+})
+
+describe("QNotify : thèmes (system | highlight | pastel | material | dark | slate)", () => {
+  const THEMES = ["highlight", "pastel", "material", "dark", "slate"]
+
+  it("chaque thème explicite a sa classe CSS (et le composant la compose)", async () => {
+    const vue = await Bun.file(new URL("../components/QNotifyToast.vue", import.meta.url)).text()
+    expect(vue).toContain("`q-notify--theme-${activeTheme}`")
+    for (const theme of THEMES) {
+      const selector = `.q-notify--theme-${theme}`
+      const block = blockAfter(css, selector)
+      expect({ theme, defined: block !== undefined }).toEqual({ theme, defined: true })
+    }
+  })
+
+  it("`system` est le thème par défaut (normalizeNotifyTheme + ref partagée)", async () => {
+    const mod = await import("./notify")
+    expect(mod.normalizeNotifyTheme(undefined)).toBe("system")
+    expect(mod.normalizeNotifyTheme("pastel")).toBe("pastel")
+    expect(mod.normalizeNotifyTheme("nope")).toBe("system")
+    expect(mod.NOTIFY_THEMES).toEqual(["system", "highlight", "pastel", "material", "dark", "slate"])
+    expect(mod.notifyThemeSetting.value).toBe("system")
+  })
+
+  it("le provider expose la prop notifyTheme (défaut system) et la pousse dans le ref", async () => {
+    const provider = await Bun.file(new URL("../components/QNotifyProvider.vue", import.meta.url)).text()
+    expect(provider).toContain("notifyTheme: \"system\"")
+    expect(provider).toContain("notifyThemeSetting.value = normalizeNotifyTheme(theme)")
+    const q = await Bun.file(new URL("./q.ts", import.meta.url)).text()
+    expect(q).toContain("notifyPlugin.setTheme = setNotifyTheme")
+  })
+
+  it("q-config-provider relaie notifyTheme au QNotifyProvider qu'il monte", async () => {
+    const cfg = await Bun.file(new URL("../components/QConfigProvider.vue", import.meta.url)).text()
+    expect(cfg).toContain('notifyTheme?: NotifyTheme')
+    expect(cfg).toContain('notifyTheme: "system"')
+    expect(cfg).toContain('<q-notify-provider :notify-theme="props.notifyTheme" />')
+  })
+
+  it("le radius suit le q-config-provider via `--q-notify-radius` (fallback 14px)", async () => {
+    const block = blockAfter(css, "\n.q-notify {")
+    expect(block).toBeDefined()
+    expect(block!).toContain("border-radius: var(--q-notify-radius, 14px);")
+    const vue = await Bun.file(new URL("../components/QNotifyToast.vue", import.meta.url)).text()
+    expect(vue).toContain('useRadius("QNotifyToast", () => props.radius)')
+    expect(vue).toContain('"--q-notify-radius": style["--q-radius"]!')
+    const q = await Bun.file(new URL("./q.ts", import.meta.url)).text()
+    expect(q).toContain("radius?: RadiusProp")
+    expect(q).toContain("radius: current.radius ?? radius,")
+  })
+
+  it("material peint l'accent plein avec le texte contrasté, pas une couleur fixe", () => {
+    const block = blockAfter(css, ".q-notify--theme-material {")
+    expect(block).toBeDefined()
+    expect(block!).toContain("--q-notify-bg: var(--q-notify-accent)")
+    expect(block!).toContain("--q-notify-fg: var(--q-notify-accent-fg)")
+    expect(block!).toContain("--q-notify-bar: var(--q-notify-accent-fg)")
+  })
+
+  it("dark et slate ont une surface sombre fixe avec texte clair", () => {
+    const dark = blockAfter(css, ".q-notify--theme-dark {")
+    expect(dark).toBeDefined()
+    expect(dark!).toContain("--q-notify-bg: #1d1d1d")
+    expect(dark!).toContain("--q-notify-fg: #fff")
+    const slate = blockAfter(css, ".q-notify--theme-slate {")
+    expect(slate).toBeDefined()
+    expect(slate!).toContain("--q-notify-bg: #28313f")
+    expect(slate!).toContain("--q-notify-fg: #f1f5f9")
+  })
+
+  it("pastel et highlight dérivent de l'accent (color-mix), sans couleur fixe", () => {
+    const pastel = blockAfter(css, ".q-notify--theme-pastel {")
+    expect(pastel).toBeDefined()
+    expect(pastel!).toContain("color-mix(in srgb, var(--q-notify-accent)")
+    const highlight = blockAfter(css, ".q-notify--theme-highlight {")
+    expect(highlight).toBeDefined()
+    expect(highlight!).toContain("--q-notify-badge-bg: var(--q-notify-accent)")
+    expect(highlight!).toContain("border-left-color: var(--q-notify-accent)")
+  })
+})

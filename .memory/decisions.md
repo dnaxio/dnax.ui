@@ -4762,3 +4762,233 @@ Trois avertissements Vue signalés côté mobile (PAAOFF) au lancement d'un `$q.
 **Vérif** : `bun test packages/ui/lib` → 886 pass ; les 2 hosts compilent (compiler-sfc) ;
 les fixes dnax.ui demandent une nouvelle version de `@dnax/ui` pour atteindre le mobile
 (installé en 0.1.2 depuis npm, pas lié au workspace).
+
+## Audit 2026-12-26 — badge de version, composants `_` privés, trous de mode sombre — 2026-12-26
+
+Trois familles de défauts corrigées pendant un passage sur le dépôt :
+
+- **Badge de version de la landing** : `docui/content/index.md` était resté à `v0.1.2`
+  alors que `packages/ui/package.json` est en `0.1.3` (le dernier commit avait monté le
+  badge à 0.1.2 ET le paquet à 0.1.3 → désync d'un cran). Passé à `v0.1.3`.
+- **Fichiers privés `_*.vue` auto-importés par le module Nuxt** : `addComponentsDir` du
+  module n'ignorait que `**/internal/**`. `_QBtnActionsLegacy.vue` (copie temporaire de
+  harnais, jamais utilisée, depuis 2026-09-10) était enregistré comme `<q-btn-actions-legacy>`.
+  Ajout de `"**/_*.vue"` à `ignore` (même convention que `generate-exports.ts`, qui
+  exclut les fichiers `_` de `index.ts`). Vérifié par `nuxt prepare` : plus de trace dans
+  `docui/.nuxt/components.d.ts`. (Le fichier lui-même est du code mort — à supprimer.)
+- **Mode sombre — trous restants** (même classe que QActionSheet/QDatePicker du 18/12) :
+  `.dark .q-field__counter`, `.dark .q-autocomplete__search-input::placeholder`,
+  `.dark .q-autocomplete__sheet` (ajouté au groupe des surfaces), `.dark .q-file-picker__size`,
+  `.dark .q-infinite-scroll__loading`, `.dark .q-pagination__btn` (fond blanc + hover),
+  `.dark .q-data-grid__editor`, `.dark .q-spreadsheet__cell--editing` ;
+  **QInputOtp** : les cases étaient `background: #fff` avec `color: var(--foreground)` →
+  texte blanc sur blanc en sombre (`__box`, `--filled`, `__separator`, variante `--filled`).
+  Tous ajoutés dans le bloc « Compléments sombre » du début de `main.css`.
+
+**Vérif** : `bun test packages/ui/lib` → 886 pass ; `nuxt prepare` (docui) OK.
+
+## Tableaux : l'alignement de colonne s'applique aussi à l'en-tête — 2026-12-26
+
+Question owner : « au niveau des table, les entêtes et les valeurs de ligne sont bien text left
+par défaut et le header où c'est quoi ».
+
+- **Défaut** : `th` et `td` sont à gauche (`.q-table__table th { text-align: left }` ; les `td`
+  n'ont pas de `text-align` → `start`). Idem QDataGrid (`.q-data-grid__table th`) et QSpreadsheet
+  (`.q-spreadsheet__colhead`, `.q-spreadsheet__cell`).
+- **Bug (QTable)** : la colonne `align: "right"` / `"center"` posait bien `q-table__cell--align-*`
+  sur le `th` ET le `td`, mais `.q-table__table th` (0,1,1) battait `.q-table__cell--align-right`
+  (0,1,0) → l'en-tête restait à gauche, les valeurs à droite.
+  Correctif : les règles d'alignement sont doublées d'un sélecteur porté par le tableau
+  `.q-table__table .q-table__cell--align-{left,center,right}` (0,2,0) + nouvelle classe
+  `--align-left` (pour qu'un `align: "left"` sur colonne numérique gagne aussi).
+- **QDataGrid** : l'en-tête ne recevait AUCUNE classe d'alignement. Ajout de `colAlign(col)`
+  (`align` explicite > `right` pour `type: "number"` > `left`) et `alignClass(col)`, posée sur le
+  `th` et dans `cellClasses` (le `td`). Une colonne numérique a donc son en-tête à droite, comme
+  ses valeurs ; un `align: "left"` explicite l'emporte désormais sur le `right` automatique.
+- **QSpreadsheet** : inchangé — l'en-tête de colonne (lettre + libellé) reste à gauche,
+  convention tableur ; les cellules suivent `align` / `type: number`.
+- Doc `table.md` : description de `align` précisée (« header cell **and** body cells »).
+- Test : `styleTokens.test.ts` → « alignement des colonnes de tableau » (sélecteurs + QDataGrid).
+
+**Vérif** : `bun test packages/ui/lib` → 888 pass / 0 fail.
+
+## QBottomSheet : swipe tactile par défaut — 2026-12-26
+
+Demande owner : « sur mobile les q-bottom-sheet doit être swipeable par défaut ».
+
+Avant : seul le drag par la **poignée** (pointer events, `touch-action: none`) fermait le
+panneau — il fallait viser la barre de 36×4.
+
+- Nouvelle prop **`swipeable`** (défaut **`true`**) : sur tactile on peut tirer le panneau
+  vers le bas depuis n'importe où (`@touchstart/@touchmove/@touchend/@touchcancel` sur
+  `.q-bottom-sheet__panel`). `:swipeable="false"` désactive le swipe global ; la poignée
+  reste glissable.
+- Le geste n'est capté que : contenu remonté en haut (ancêtre scrollable `.scrollTop === 0`,
+  sinon le scroll natif gagne), mouvement plutôt vertical vers le bas (> 6 px et |dy| ≥ |dx|),
+  cible hors `input/textarea/select/[contenteditable]` et hors poignée (qui garde son drag
+  pointer). `touchmove` non-passif → `preventDefault()` pendant le drag (coupe le rebond iOS).
+- Le drag poignée et le swipe partagent `beginDrag(clientY)` / `moveDrag(dy)` / `endDrag()`
+  (mêmes breakpoints, même `dragThreshold`, même retour en place si sous le seuil).
+- Même comportement en mode `breakpoints` (la hauteur suit le doigt, seuil → point d'ancrage
+  ou fermeture).
+- Doc `bottom-sheet.md` : paragraphe « whole panel is swipeable by default ».
+- Test : `styleTokens.test.ts` → « QBottomSheet : swipe tactile par défaut ».
+
+**Vérif** : `bun test packages/ui/lib` → 889 pass / 0 fail ; SFC compile (parse 0 / template 0).
+
+## QBottomSheet : coins hauts alignés sur le radius de q-config-provider — 2026-12-26
+
+Demande owner : « le border du bottom sheet est aligné avec defaut radius dans q-config-provider »
+(même règle que QActionSheet, décidée le 18/12).
+
+- Nouvelle prop **`radius`** (`RadiusProp` : `true` = md, ou `none|xs|sm|md|lg`) résolue par
+  `useRadius("QBottomSheet", () => props.radius)` → `componentProps.QBottomSheet.radius` >
+  `componentProps.default.radius` (le radius du q-config-provider) > rien. Style inline
+  `--q-bottom-sheet-radius` via `radiusStyleNative()` (comme QActionSheet : `--q-action-sheet-radius`).
+- CSS `.q-bottom-sheet__panel` : `border-radius: var(--q-bottom-sheet-radius, 16px) var(--q-bottom-sheet-radius, 16px) 0 0`
+  → sans radius configuré, le panneau garde ses 16px (forme iOS).
+- La prop **`rounded`** reste prioritaire : `false` = carré (`borderRadius: 0`), chaîne CSS
+  (`"24px"`, `"0"`) = telle quelle ; `true` (défaut) → radius du config.
+- Doc : `bottom-sheet.md` section « Radius » ; `1.config-provider.md` ajoute `QActionSheet`,
+  `QBottomSheet` à la famille `radiusStyleNative()`.
+- Test : `styleTokens.test.ts` → « QBottomSheet : radius aligné sur q-config-provider ».
+
+**Vérif** : `bun test packages/ui/lib` → 891 pass / 0 fail ; SFC compile (parse 0 / template 0).
+
+## $q.notify — refonte : design carte, progress, promesse, anti-doublon, fermer — 2026-12-26
+
+Demande owner : « je veux des q-notify avec feature (Progress, no duplicate, type promise,
+show-close-btn) inspiré de Notivue, avec un meilleur design ».
+
+- **Rendu** : `QNotifyToast.vue` refait — carte (`--card` / `--foreground` / `--border`, donc
+  clair + sombre sans `.dark`), pastille d'icône ronde teintée par la sévérité, titre 600 +
+  légende `--muted-foreground`, actions en pastilles, bouton ×, barre de progression 3 px
+  collée en bas. Couleur de sévérité = `--q-notify-accent` (inline).
+- **Un seul chemin de rendu** : tout `$q.notify` passe par `toast.custom(QNotifyToast)` (avant,
+  seuls les `color` custom y passaient ; les autres utilisaient les toasts vue-sonner stylés).
+- **Minuteur maison** : vue-sonner ne relance pas son minuteur quand un toast est mis à jour
+  en place (`remainingTime` initialisé au montage, jamais réinitialisé) → on passe toujours
+  `duration: Infinity` et `QNotifyToast` gère sa durée (ticker 80 ms, pause via la prop
+  `isPaused` de sonner : survol / dépliage / onglet caché). La barre « temps restant » lit le
+  même état (`notifyTimerPercent`). `nonce` (incrémenté à chaque appel) relance le minuteur
+  sur mise à jour à id égal.
+- **Progress** : `progress: 0–100` (barre déterminée, `controller.update({ progress })`),
+  `progress: true` ou `loading: true` (indéterminée), `progress: false` (aucune), absent →
+  temps restant.
+- **Anti-doublon** : `dedupe` par défaut **true** — clé `notifyKey()` = `id` explicite sinon
+  `sévérité|message|caption` ; même clé → le toast est mis à jour en place (minuteur relancé).
+  `id` manuel pour une famille (ex. un toast par upload), `dedupe: false` pour empiler.
+- **`$q.notify.promise(promise, { loading, success, error })`** : toast de chargement
+  (spinner + barre indéterminée, `timeout: 0`), puis **le même toast** passe en succès/erreur
+  via `controller.update`. `success`/`error` acceptent chaîne, objet partiel ou fonction
+  (valeur résolue / raison du rejet). Le contrôleur expose `id`, `dismiss`, `update`, `promise`.
+  `tracked.catch(() => {})` pour ne pas laisser un rejet non géré.
+- **showCloseButton** (défaut true) par toast ; `dismissible: false` bloque fermeture/glissement.
+- **`NotifyController`** gagne `id` et `update(patch)` ; **`NotifyOptions`** gagne `progress`,
+  `showCloseButton`, `id`, `dedupe`, `loading`, `dismissible`.
+- **Logique pure** dans `lib/notify.ts` (+ `notify.test.ts`, 17 tests) : `notifySeverity`
+  (positive→success, negative→error), `notifyIcon`, `notifyAccent` (tokens `--positive`,
+  `--negative`, `--warning`, `--info`, `--primary`), `notifyProgressMode`,
+  `clampNotifyProgress`, `notifyTimerPercent`, `notifyKey`, `resolveNotifyMessage`.
+- Icônes ajoutées à `lib/icons.ts` (circle-check, circle-x, triangle-alert, bell) → `bun run
+  gen:icons` relancé.
+- `QNotifyToast` : `width: 380px; max-width: 100%` (sonner pose une pile de 356 px) ; plus de
+  `calc(100vw - 24px)`.
+- Docs : `7.plugins/notify.md` réécrite (tableau des options, Progress, Promises, No duplicates,
+  Actions) + démo `features` dans `DnaxDemoNotify.vue`. Structure, tokens, index exports :
+  `NotifyPromiseOptions/Controller`, `NotifyMessageSpec`, `NotifySeverity/Type/ProgressMode`.
+- Contrats : `styleTokens.test.ts` → classes `q-notify*` présentes des deux côtés, carte lit
+  `--card`/`--foreground`/`--border`, légende sur `--muted-foreground`.
+
+**Vérif** : `bun test packages/ui/lib` → 912 pass / 0 fail ; SFC compile ; /docs/plugins/notify → 200.
+
+### Complément doc notify — 2026-12-26
+
+Question owner : « la doc est à jour avec le plugin q.notify ? ». Vérifié sur
+`docui/content/docs/7.plugins/notify.md` (200 sur le dev 2009) et complété :
+- alias `$q.notify(opts)` ≡ `$q.notify.show(opts)` + forme du contrôleur
+  (`{ id, dismiss(), update(patch) }`) et liste des 6 positions ;
+- ligne `dismissible` ajoutée au tableau des options (elle manquait) ;
+- snippet de la démo `features` complété (progress + promise + anti-doublon) ;
+- aucune mention « vue-sonner » dans la doc (le moteur de rendu ne se documente pas).
+`llms.txt` (dans `.output`, ignoré par git) reprend la nouvelle description au prochain build.
+
+### $q.notify : thèmes (system | highlight | pastel | material | dark | slate) — 2026-12-26
+
+Demande owner : « avec les différents types de thème à appliquer pour le notify
+(highlight, pastel, material, dark, slate) … mais par défaut le thème du system ».
+
+- **`system` (défaut)** : la carte garde les tokens de `q-config-provider` (`--card`,
+  `--foreground`, `--border`, `--muted-foreground`) → suit clair/sombre sans réglage.
+- **Thèmes explicites** via la classe `q-notify--theme-<nom>` (posée par QNotifyToast) et
+  des variables `--q-notify-*` redéfinies dans `styles/main.css` :
+  - `highlight` : carte du thème + bord gauche 4px accent, contour accent, pastille pleine ;
+  - `pastel` : fond `color-mix(accent 14%, card)` + bord/teinte accent ;
+  - `material` : fond plein `var(--q-notify-accent)` + texte `--q-notify-accent-fg` (contrasté :
+    `var(--<token>-foreground)` pour un token, `contrastText()` pour un hex) ;
+  - `dark` : `#1d1d1d` / `#fff` fixes ; `slate` : `#28313f` / `#f1f5f9` fixes.
+- Le CSS est passé en variables : `--q-notify-{bg,fg,border,muted,badge-bg,badge-fg,
+  action-bg,action-bg-hover,action-border,action-fg,bar,close-fg,close-hover-bg,
+  close-hover-fg,shadow}` + `--q-notify-accent` / `--q-notify-accent-fg` (inline).
+- **API** : `$q.notify({ theme })` par toast ; prop `notifyTheme` sur `QNotifyProvider`
+  (défaut `system`) **et** sur `QConfigProvider` (relayée au provider auto-monté) ;
+  `$q.notify.setTheme(theme)` à l'exécution (ref partagée `notifyThemeSetting` dans
+  `lib/notify.ts`, normalisée par `normalizeNotifyTheme`). `NOTIFY_THEMES` liste les 6.
+- QNotifyToast : `accentSource` (color explicite ou token de sévérité) → `--q-notify-accent`
+  + `--q-notify-accent-fg` via `foregroundFor` (colors.ts).
+- Docs `7.plugins/notify.md` : section « Themes » (tableau + exemples provider/config/
+  setTheme/per-toast) + ligne `theme` dans le tableau des options ; démo `themes`
+  (6 boutons) dans `DnaxDemoNotify.vue`.
+- Tests : `styleTokens.test.ts` → bloc thèmes (classes CSS, défauts, material/dark/slate/pastel/
+  highlight, provider + config-provider + setTheme).
+
+**Vérif** : `bun test packages/ui/lib` → 919 pass / 0 fail ; SFC compilent ;
+/docs/plugins/notify 200 (section Themes + démo) ; CSS servi contient les 5 thèmes.
+
+### $q.notify : radius du toast aligné sur q-config-provider — 2026-12-26
+
+Demande owner : « aussi aligner sur les border radius de q-config-provider ».
+- `QNotifyToast.vue` : prop `radius?: RadiusProp`, résolue par
+  `useRadius("QNotifyToast", () => props.radius)` → `componentProps.QNotifyToast.radius` >
+  `componentProps.default.radius`, puis `radiusStyleNative()` → inline
+  `--q-notify-radius` (même schéma que QActionSheet / QBottomSheet).
+- CSS `.q-notify` : `border-radius: var(--q-notify-radius, 14px);` → sans radius configuré
+  la carte garde ses 14px.
+- `NotifyOptions.radius` (par toast), passé dans `componentProps` par `showNotify`
+  (avec `current.radius ?? radius` pour survivre aux `update()`).
+- Docs : ligne `radius` au tableau des options + section « Radius » dans `7.plugins/notify.md` ;
+  `QNotifyToast` ajouté à la famille `radiusStyleNative()` de `1.config-provider.md`.
+- Test : `styleTokens.test.ts` → « le radius suit le q-config-provider via
+  `--q-notify-radius` (fallback 14px) ».
+
+**Vérif** : `bun test packages/ui/lib` → 920 pass / 0 fail ; SFC compile ; section Radius
+présente sur /docs/plugins/notify ; CSS servi contient `--q-notify-radius`.
+
+### $q.notify : `progress` à false par défaut + exemples de doc enrichis — 2026-12-26
+
+Demande owner : « progress doit être false par défaut et enrichir les exemples dans la doc ».
+
+- `notifyProgressMode()` (lib/notify.ts) : **aucune barre si `progress` est absent** (avant :
+  barre « temps restant » dès que `timeout > 0`). Nouvelle sémantique :
+  - absent / `false` → `none` (défaut) ;
+  - nombre 0–100 → `determinate` ;
+  - `true` → `timer` (barre du temps restant, se vide avec `timeout`) ;
+  - `"indeterminate"` → `indeterminate` ; `loading: true` sans `progress` → `indeterminate`
+    aussi (une valeur explicite reste prioritaire sur `loading`).
+  Type exporté : `NotifyProgress = number | boolean | "indeterminate"` (remplace
+  `number | boolean` dans NotifyOptions, QNotifyToast, index.ts).
+- `$q.notify.promise` : le toast de chargement passe `progress: "indeterminate"` (il passait
+  `progress: true`, qui veut désormais dire « timer »).
+- Docs `7.plugins/notify.md` réécrite/enrichie : Quick start + contrôleur (`update/dismiss`),
+  tableau des options (ligne `progress` : `false` par défaut), section **Progress** (tableau
+  des 4 modes + 4 exemples : déterminée, timer, indéterminée, toast simple), **Promises**
+  (3 exemples dont `await ctrl.promise`), **No duplicates** (3 cas), **Actions & close**
+  (avec `dismissible: false`), nouvelle section **Recipes** (copier, supprimer avec Undo,
+  import CSV avec barre pilotée, erreur API), Radius, Themes, Live demo (snippet complété).
+- Démo `features` : 2 boutons de plus — « Progress (timer) » et « Progress (indeterminate) » —
+  et le texte d'aide précise « aucune barre par défaut ».
+- Tests `notify.test.ts` : bloc progress réécrit (défaut `none`, `true` = timer,
+  `"indeterminate"`/`loading` = indéterminée, valeur explicite prioritaire).
+
+**Vérif** : `bun test packages/ui/lib` → 920 pass / 0 fail ; SFC compilent ;
+/docs/plugins/notify 200 (section Recipes + boutons timer/indeterminate présents).

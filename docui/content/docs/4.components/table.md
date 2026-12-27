@@ -698,7 +698,7 @@ slots are available — see the Slots tab above.
 | `name` | `string` | `—` | Column key — used for `body-cell-<name>` slots and sorting. |
 | `label` | `string` | `—` | Header label. |
 | `field` | `string \| string[] \| (row) => any` | `—` | Path (string/array) or function to the cell value. |
-| `align` | `left \| center \| right` | `left` | Cell alignment. |
+| `align` | `left \| center \| right` | `left` | Column alignment — applies to the header cell **and** the body cells. |
 | `sortable` | `boolean` | `false` | Enables sorting on this column. |
 | `sort` | `(a, b) => number` | `—` | Custom comparator for sorting. |
 | `format` | `(val, row) => any` | `—` | Formats the displayed value. |

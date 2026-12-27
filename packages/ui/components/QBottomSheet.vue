@@ -28,6 +28,8 @@ import {
   stepBreakpoint,
 } from "../lib/bottomSheet"
 import { cn } from "../lib/utils"
+import { radiusStyleNative, useRadius } from "../lib/useComponentProps"
+import type { RadiusProp } from "../lib/useComponentProps"
 import { useOverlayBack } from "../lib/overlayBack"
 import { markOverlayClose } from "../lib/closeOverlay"
 
@@ -44,8 +46,14 @@ interface Props {
   width?: string
   /** Hauteur du panneau (sinon max-height 90vh) */
   height?: string
-  /** Arrondi des coins hauts : true | false | valeur CSS */
+  /** Arrondi des coins hauts : true | false | valeur CSS. `false` = carré ; une
+   *  valeur CSS (`"24px"`, `"0"`) l'emporte ; `true` (défaut) → radius du
+   *  q-config-provider (voir `radius`), sinon 16px (forme iOS du panneau). */
   rounded?: boolean | string
+  /** Coins hauts arrondis par échelle : true = md, ou none|xs|sm|md|lg.
+   *  Défaut : le radius global de q-config-provider (componentProps.QBottomSheet
+   *  puis componentProps.default), comme QCard/QDialog s'il existe — sinon 16px. */
+  radius?: RadiusProp
   /** Ombre du panneau : `true` (défaut — automatiquement **adoucie** en mode `seamless`,
    *  où il n'y a pas de fond assombri derrière), `false` (aucune ombre) ou une valeur CSS
    *  (`"0 8px 30px rgb(0 0 0 / 0.25)"`). Surchargeable en CSS via `--q-bs-shadow`. */
@@ -57,6 +65,10 @@ interface Props {
    *  + flou fort + bordure claire. **Prioritaire sur `translucent`** ; le flou et le fond
    *  des textes se règlent par `--q-glass-blur` / `--q-glass-bg`. */
   glass?: boolean
+  /** Glisser le panneau vers le bas pour fermer — **actif par défaut** (tactile, depuis
+   *  n'importe où sur le panneau tant que le contenu est remonté en haut, pas seulement la
+   *  poignée). `false` pour le désactiver : la poignée reste glissable. */
+  swipeable?: boolean
   /** Seuil de drag (px) au-delà duquel on ferme */
   dragThreshold?: number
   /** Animation d'ouverture : slide-up (défaut) | fade | zoom */
@@ -85,6 +97,7 @@ const props = withDefaults(defineProps<Props>(), {
   shadow: true,
   dark: false,
   glass: false,
+  swipeable: true,
   dragThreshold: 80,
 })
 
@@ -189,38 +202,31 @@ let startY = 0
 let currentDy = 0
 let startRatio = 1
 
-const onHandleDown = (e: PointerEvent) => {
-  // capture du pointeur : peut échouer (pointeur déjà relâché, événement synthétique)
-  try {
-    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-  } catch {
-    /* sans capture, le drag suit tant que le pointeur reste sur la poignée */
-  }
-  startY = e.clientY
+/** Début d'un drag (poignée OU swipe tactile sur le panneau) */
+const beginDrag = (clientY: number) => {
+  startY = clientY
   currentDy = 0
   startRatio = currentRatio.value
   dragging.value = true
 }
 
-const onHandleMove = (e: PointerEvent) => {
-  if (!dragging.value) return
-  currentDy = e.clientY - startY
+/** Déplacement du drag : le panneau suit le doigt (`dy` = delta vertical en px) */
+const moveDrag = (dy: number) => {
+  currentDy = dy
 
   if (usesBreakpoints.value) {
     // La hauteur suit le doigt (bornée au plus haut point d'ancrage)
     const highest = Math.max(...anchors.value)
-    currentRatio.value = Math.min(
-      highest,
-      ratioFromDrag(startRatio, currentDy, viewportHeight()),
-    )
+    currentRatio.value = Math.min(highest, ratioFromDrag(startRatio, currentDy, viewportHeight()))
     return
   }
 
-  currentDy = Math.max(0, currentDy)
+  currentDy = Math.max(0, dy)
   if (panelRef.value) panelRef.value.style.transform = `translateY(${currentDy}px)`
 }
 
-const onHandleUp = () => {
+/** Fin du drag : ferme si le seuil est dépassé, sinon le panneau revient en place */
+const endDrag = () => {
   if (!dragging.value) return
   dragging.value = false
 
@@ -246,6 +252,94 @@ const onHandleUp = () => {
   currentDy = 0
 }
 
+const onHandleDown = (e: PointerEvent) => {
+  // capture du pointeur : peut échouer (pointeur déjà relâché, événement synthétique)
+  try {
+    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+  } catch {
+    /* sans capture, le drag suit tant que le pointeur reste sur la poignée */
+  }
+  beginDrag(e.clientY)
+}
+
+const onHandleMove = (e: PointerEvent) => {
+  if (!dragging.value) return
+  moveDrag(e.clientY - startY)
+}
+
+const onHandleUp = () => endDrag()
+
+// — Swipe tactile sur le panneau (par défaut) : sur mobile on tire le sheet vers le bas
+//   depuis n'importe où — pas obligé de viser la poignée. Le geste n'est capté que si le
+//   contenu est remonté en haut (sinon on laisse le scroll natif), verticalement vers le
+//   bas, et hors champs de saisie. Listener `touchmove` non-passif → preventDefault()
+//   coupe le rebond/scroll natif pendant le drag.
+let touchTracking = false
+let touchDragging = false
+let touchStartX = 0
+let touchStartY = 0
+
+/** Un ancêtre (sous le panneau) est déjà défilé : le geste appartient au scroll. */
+const scrollIsNotTop = (el: Element | null): boolean => {
+  let node: Element | null = el
+  while (node && node !== panelRef.value) {
+    if (node.scrollTop > 0) return true
+    node = node.parentElement
+  }
+  return false
+}
+
+const onTouchStart = (e: TouchEvent) => {
+  if (!props.swipeable || !open.value) return
+  if (e.touches.length !== 1) return
+  const touch = e.touches[0]!
+  const target = e.target as Element | null
+  // la poignée a son propre drag (pointer events) ; les champs gardent leur geste
+  if (target?.closest?.(".q-bottom-sheet__handle")) return
+  if (target?.closest?.("input, textarea, select, [contenteditable]")) return
+  if (scrollIsNotTop(target)) return
+  touchStartX = touch.clientX
+  touchStartY = touch.clientY
+  touchTracking = true
+  touchDragging = false
+}
+
+const onTouchMove = (e: TouchEvent) => {
+  if (!touchTracking) return
+  const touch = e.touches[0]
+  if (!touch) return
+  const dy = touch.clientY - touchStartY
+  const dx = touch.clientX - touchStartX
+
+  if (!touchDragging) {
+    // Geste horizontal (carrousel, swipe d'une carte…) → on laisse passer
+    if (Math.abs(dx) > Math.abs(dy)) {
+      touchTracking = false
+      return
+    }
+    // Vers le haut, ou à peine bougé → scroll normal du contenu
+    if (dy <= 0) {
+      touchTracking = false
+      return
+    }
+    if (dy < 6) return
+    touchDragging = true
+    beginDrag(touchStartY)
+  }
+
+  // empêche le scroll/rebond natif pendant que le panneau suit le doigt
+  e.preventDefault()
+  moveDrag(dy)
+}
+
+const onTouchEnd = () => {
+  if (!touchTracking) return
+  touchTracking = false
+  if (!touchDragging) return
+  touchDragging = false
+  endDrag()
+}
+
 /** Poignée au clavier : Entrée / Espace passe au point d'ancrage suivant (Maj : précédent) */
 const onHandleKeydown = (e: KeyboardEvent) => {
   if (!usesBreakpoints.value) return
@@ -261,10 +355,16 @@ const panelStyle = computed<Record<string, string>>(() => ({
   ...(usesBreakpoints.value ? { "--q-bs-breakpoint": `${currentRatio.value}` } : {}),
 }))
 
+// radius : `rounded` explicite (false = carré, chaîne CSS = telle quelle) sinon
+// `radius` prop > componentProps.QBottomSheet.radius > componentProps.default.radius
+// (le radius du q-config-provider, comme QCard/QDialog/QActionSheet). Sans valeur →
+// le CSS garde 16px (forme iOS du panneau).
+const effectiveRadius = useRadius("QBottomSheet", () => props.radius)
 const radiusStyle = computed<Record<string, string> | undefined>(() => {
   if (props.rounded === false) return { borderRadius: "0" }
   if (typeof props.rounded === "string") return { borderRadius: props.rounded }
-  return undefined
+  const style = radiusStyleNative(effectiveRadius.value)
+  return style ? { "--q-bottom-sheet-radius": style["--q-radius"]! } : undefined
 })
 
 /** Ombre : `false` → aucune, une chaîne → telle quelle, `true` → le défaut CSS (adouci en
@@ -345,6 +445,10 @@ defineExpose({
           role="dialog"
           aria-modal="true"
           @click.stop
+          @touchstart="onTouchStart"
+          @touchmove="onTouchMove"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
         >
           <div
             class="q-bottom-sheet__handle"

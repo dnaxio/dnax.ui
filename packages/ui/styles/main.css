@@ -396,6 +396,7 @@ html.dark body {
 .dark .q-card,
 .dark .q-bottom-sheet__panel,
 .dark .q-select__sheet,
+.dark .q-autocomplete__sheet,
 .dark .q-date-picker__sheet,
 .dark .q-country-picker__sheet {
   background-color: var(--card);
@@ -416,7 +417,8 @@ html.dark body {
 /* Textes de champ en dark : label, hint, placeholders (blanc translucide) */
 .dark .q-field__label,
 .dark .q-field__label-stack,
-.dark .q-field__hint {
+.dark .q-field__hint,
+.dark .q-field__counter {
   color: rgb(255 255 255 / 0.65);
 }
 
@@ -444,6 +446,7 @@ html.dark body {
 .dark .q-input-tag__native::placeholder,
 .dark .q-input-otp__box::placeholder,
 .dark .q-select__search-input::placeholder,
+.dark .q-autocomplete__search-input::placeholder,
 .dark .q-select__display--placeholder {
   color: rgb(255 255 255 / 0.42);
 }
@@ -520,6 +523,51 @@ html.dark body {
 /* Séparateur de fil d'Ariane : le noir translucide est invisible en sombre */
 .dark .q-breadcrumbs {
   --q-breadcrumbs-sep-color: rgb(255 255 255 / 0.42);
+}
+
+/* — Compléments sombre : surfaces / textes encore codés en clair — */
+/* QInputOtp : case blanche (background: #fff) + texte `--foreground` (clair en sombre)
+   → texte blanc sur blanc. */
+.dark .q-input-otp__box {
+  background: var(--card);
+  border-color: rgb(255 255 255 / 0.22);
+}
+.dark .q-input-otp__box::placeholder {
+  color: rgb(255 255 255 / 0.28);
+}
+.dark .q-input-otp__box--filled {
+  border-color: rgb(255 255 255 / 0.4);
+}
+.dark .q-input-otp__separator {
+  color: rgb(255 255 255 / 0.35);
+}
+.dark .q-input-otp.q-field--filled .q-input-otp__box {
+  background: rgb(255 255 255 / 0.05);
+  border-bottom-color: rgb(255 255 255 / 0.3);
+}
+
+/* Textes secondaires restés en noir translucide */
+.dark .q-file-picker__size {
+  color: rgb(255 255 255 / 0.5);
+}
+.dark .q-infinite-scroll__loading {
+  color: rgb(255 255 255 / 0.55);
+}
+
+/* QPagination : bouton blanc → surface de carte */
+.dark .q-pagination__btn {
+  background-color: var(--card);
+  border-color: rgb(255 255 255 / 0.15);
+}
+.dark .q-pagination__btn:hover:not(:disabled) {
+  background-color: rgb(255 255 255 / 0.08);
+}
+
+/* Éditeur de cellule (QDataGrid) et cellule en édition (QSpreadsheet) */
+.dark .q-data-grid__editor,
+.dark .q-spreadsheet__cell--editing {
+  background: var(--card);
+  color: var(--foreground);
 }
 
 /* ===== QBtn ===== */
@@ -2755,25 +2803,157 @@ html.dark body {
   display: none;
 }
 
-/* ===== QNotify ===== */
+/* ===== QNotify — toasts $q.notify (design « carte ») =====
+   Chaque toast porte une classe de thème `q-notify--theme-<system|highlight|pastel|
+   material|dark|slate>`. Le thème `system` (défaut) lit les tokens de q-config-provider
+   (`--card`, `--foreground`, `--border`, `--muted-foreground`) → clair/sombre automatique.
+   La couleur de sévérité est posée inline (`--q-notify-accent` + son texte contrasté
+   `--q-notify-accent-fg`). Tout le reste se règle par les variables `--q-notify-*`. */
 .q-notify {
+  --q-notify-accent: var(--primary, #1976d2);
+  --q-notify-accent-fg: var(--primary-foreground, #fff);
+  --q-notify-bg: var(--card, #fff);
+  --q-notify-fg: var(--card-foreground, var(--foreground, #1d1d1d));
+  --q-notify-border: var(--border, rgb(0 0 0 / 0.08));
+  --q-notify-muted: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  --q-notify-badge-bg: color-mix(in srgb, var(--q-notify-accent) 14%, transparent);
+  --q-notify-badge-fg: var(--q-notify-accent);
+  --q-notify-action-bg: color-mix(in srgb, var(--q-notify-accent) 10%, transparent);
+  --q-notify-action-bg-hover: color-mix(in srgb, var(--q-notify-accent) 20%, transparent);
+  --q-notify-action-border: color-mix(in srgb, var(--q-notify-accent) 35%, transparent);
+  --q-notify-action-fg: var(--q-notify-accent);
+  --q-notify-bar: var(--q-notify-accent);
+  --q-notify-close-fg: var(--muted-foreground, rgb(0 0 0 / 0.55));
+  --q-notify-close-hover-bg: var(--muted, rgb(0 0 0 / 0.06));
+  --q-notify-close-hover-fg: var(--foreground, #1d1d1d);
+  --q-notify-shadow:
+    0 12px 32px -8px rgb(0 0 0 / 0.22),
+    0 2px 6px rgb(0 0 0 / 0.06);
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  min-width: 280px;
-  max-width: 360px;
-  padding: 12px 14px;
-  border-radius: var(--q-radius, 8px);
-  background-color: #1d1d1d;
-  color: #fff;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  gap: 12px;
+  width: 380px;
+  /* 100% du conteneur sonner (≈356 px desktop, moins les marges mobiles) : le toast ne
+     dépasse jamais la pile dans laquelle vue-sonner le place. */
+  max-width: 100%;
+  padding: 12px 12px 14px;
+  overflow: hidden;
+  /* Coins arrondis : `--q-notify-radius` (prop `radius` ou radius du
+     q-config-provider, posé inline par le composant) ; sinon 14px. */
+  border-radius: var(--q-notify-radius, 14px);
+  border: 1px solid var(--q-notify-border);
+  background-color: var(--q-notify-bg);
+  color: var(--q-notify-fg);
+  box-shadow: var(--q-notify-shadow);
+}
+
+/* — Thèmes explicites — */
+
+/* highlight : carte du thème + bord gauche et contour de la couleur du type */
+.q-notify--theme-highlight {
+  --q-notify-badge-bg: var(--q-notify-accent);
+  --q-notify-badge-fg: var(--q-notify-accent-fg);
+  --q-notify-border: color-mix(in srgb, var(--q-notify-accent) 50%, transparent);
+  --q-notify-shadow:
+    0 12px 32px -10px color-mix(in srgb, var(--q-notify-accent) 45%, transparent),
+    0 2px 6px rgb(0 0 0 / 0.06);
+  border-left-width: 4px;
+  border-left-color: var(--q-notify-accent);
+}
+
+/* pastel : fond teinté doux de la couleur du type (suit le clair/sombre) */
+.q-notify--theme-pastel {
+  --q-notify-bg: color-mix(in srgb, var(--q-notify-accent) 14%, var(--card, #fff));
+  --q-notify-border: color-mix(in srgb, var(--q-notify-accent) 30%, transparent);
+  --q-notify-muted: color-mix(in srgb, var(--q-notify-fg) 68%, transparent);
+  --q-notify-badge-bg: color-mix(in srgb, var(--q-notify-accent) 24%, transparent);
+  --q-notify-action-bg: color-mix(in srgb, var(--q-notify-accent) 16%, transparent);
+  --q-notify-action-bg-hover: color-mix(in srgb, var(--q-notify-accent) 26%, transparent);
+}
+
+/* material : fond plein de la couleur du type, texte contrasté */
+.q-notify--theme-material {
+  --q-notify-bg: var(--q-notify-accent);
+  --q-notify-fg: var(--q-notify-accent-fg);
+  --q-notify-border: transparent;
+  --q-notify-muted: color-mix(in srgb, var(--q-notify-accent-fg) 80%, transparent);
+  --q-notify-badge-bg: color-mix(in srgb, var(--q-notify-accent-fg) 22%, transparent);
+  --q-notify-badge-fg: var(--q-notify-accent-fg);
+  --q-notify-action-bg: color-mix(in srgb, var(--q-notify-accent-fg) 16%, transparent);
+  --q-notify-action-bg-hover: color-mix(in srgb, var(--q-notify-accent-fg) 28%, transparent);
+  --q-notify-action-border: color-mix(in srgb, var(--q-notify-accent-fg) 50%, transparent);
+  --q-notify-action-fg: var(--q-notify-accent-fg);
+  --q-notify-bar: var(--q-notify-accent-fg);
+  --q-notify-close-fg: var(--q-notify-accent-fg);
+  --q-notify-close-hover-bg: color-mix(in srgb, var(--q-notify-accent-fg) 20%, transparent);
+  --q-notify-close-hover-fg: var(--q-notify-accent-fg);
+  --q-notify-shadow:
+    0 12px 32px -10px color-mix(in srgb, var(--q-notify-accent) 60%, transparent),
+    0 2px 6px rgb(0 0 0 / 0.08);
+}
+
+/* dark : carte sombre fixe, quel que soit le mode de l'app */
+.q-notify--theme-dark {
+  --q-notify-bg: #1d1d1d;
+  --q-notify-fg: #fff;
+  --q-notify-border: rgb(255 255 255 / 0.1);
+  --q-notify-muted: rgb(255 255 255 / 0.65);
+  --q-notify-badge-bg: color-mix(in srgb, var(--q-notify-accent) 24%, transparent);
+  --q-notify-close-fg: rgb(255 255 255 / 0.6);
+  --q-notify-close-hover-bg: rgb(255 255 255 / 0.12);
+  --q-notify-close-hover-fg: #fff;
+  --q-notify-shadow:
+    0 12px 32px -8px rgb(0 0 0 / 0.5),
+    0 2px 6px rgb(0 0 0 / 0.35);
+}
+
+/* slate : carte ardoise bleu-gris fixe */
+.q-notify--theme-slate {
+  --q-notify-bg: #28313f;
+  --q-notify-fg: #f1f5f9;
+  --q-notify-border: rgb(255 255 255 / 0.08);
+  --q-notify-muted: rgb(241 245 249 / 0.65);
+  --q-notify-badge-bg: color-mix(in srgb, var(--q-notify-accent) 26%, transparent);
+  --q-notify-close-fg: rgb(241 245 249 / 0.6);
+  --q-notify-close-hover-bg: rgb(255 255 255 / 0.12);
+  --q-notify-close-hover-fg: #fff;
+  --q-notify-shadow:
+    0 12px 32px -8px rgb(15 23 42 / 0.5),
+    0 2px 6px rgb(15 23 42 / 0.3);
+}
+
+/* Pastille d'icône : disque teinté de la couleur de sévérité */
+.q-notify__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: var(--q-notify-badge-fg);
+  background-color: var(--q-notify-badge-bg);
 }
 
 .q-notify__icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  margin-top: 1px;
+  width: 18px;
+  height: 18px;
+}
+
+.q-notify__spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--q-notify-badge-fg) 25%, transparent);
+  border-top-color: var(--q-notify-badge-fg);
+  animation: q-notify-spin 0.7s linear infinite;
+}
+
+@keyframes q-notify-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .q-notify__body {
@@ -2782,53 +2962,119 @@ html.dark body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding-top: 1px;
 }
 
 .q-notify__message {
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .q-notify__caption {
-  font-size: 12px;
-  opacity: 0.75;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--q-notify-muted);
+  overflow-wrap: anywhere;
+}
+
+.q-notify__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .q-notify__action {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: inherit;
+  padding: 4px 10px;
+  border: 1px solid var(--q-notify-action-border);
+  border-radius: 999px;
+  background-color: var(--q-notify-action-bg);
+  color: var(--q-notify-action-fg);
+  font: inherit;
+  font-size: 12.5px;
   font-weight: 600;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  line-height: 1.4;
   cursor: pointer;
-  white-space: nowrap;
-  align-self: center;
+  transition: background-color 0.15s ease;
+}
+
+.q-notify__action:hover {
+  background-color: var(--q-notify-action-bg-hover);
 }
 
 .q-notify__close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   padding: 0;
-  border: none;
+  flex-shrink: 0;
+  border: 0;
   border-radius: 50%;
-  background: transparent;
-  color: inherit;
+  background-color: transparent;
+  color: var(--q-notify-close-fg);
   cursor: pointer;
-  opacity: 0.6;
-  align-self: flex-start;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .q-notify__close:hover {
-  opacity: 1;
-  background-color: rgb(255 255 255 / 0.15);
+  background-color: var(--q-notify-close-hover-bg);
+  color: var(--q-notify-close-hover-fg);
+}
+
+.q-notify__close-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Barre de progression, collée au bas du toast */
+.q-notify__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: var(--q-notify-bar);
+  transition: width 90ms linear;
+}
+
+.q-notify__progress--determinate {
+  transition: width 0.25s ease;
+}
+
+.q-notify__progress--indeterminate {
+  width: 35%;
+  transition: none;
+  animation: q-notify-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes q-notify-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(286%);
+  }
+}
+
+.q-notify--paused .q-notify__spinner,
+.q-notify--paused .q-notify__progress--indeterminate {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-notify__spinner {
+    animation-duration: 2s;
+  }
+  .q-notify__progress--indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
 }
 
 /* ===== QLoading ===== */
@@ -3629,11 +3875,21 @@ html.dark body {
   background-color: var(--q-table-hover-bg);
 }
 
-.q-table__cell--align-center {
+/* Alignement de colonne : le sélecteur porté par le tableau (`.q-table__table …`) est
+   volontairement plus spécifique que `.q-table__table th { text-align: left }` — sinon
+   l'en-tête restait à gauche pendant que les cellules passaient à droite/centre. */
+.q-table__cell--align-left,
+.q-table__table .q-table__cell--align-left {
+  text-align: left;
+}
+
+.q-table__cell--align-center,
+.q-table__table .q-table__cell--align-center {
   text-align: center;
 }
 
-.q-table__cell--align-right {
+.q-table__cell--align-right,
+.q-table__table .q-table__cell--align-right {
   text-align: right;
 }
 
@@ -5619,7 +5875,9 @@ a.q-breadcrumbs__el:hover {
   overflow: hidden;
   background-color: #fff;
   color: inherit;
-  border-radius: 16px 16px 0 0;
+  /* Coins hauts : `--q-bottom-sheet-radius` (prop `radius` ou radius du
+     q-config-provider, posé inline par le composant) ; sinon 16px (forme iOS). */
+  border-radius: var(--q-bottom-sheet-radius, 16px) var(--q-bottom-sheet-radius, 16px) 0 0;
   /* Ombre paramétrable : prop `shadow` (« none », valeur CSS) ou `--q-bs-shadow` */
   box-shadow: var(--q-bs-shadow, 0 -4px 24px rgb(0 0 0 / 0.2));
   transition: transform 0.25s ease;
