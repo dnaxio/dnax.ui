@@ -40,6 +40,14 @@ body {
   --q-radius-sm: 4px;
   --q-radius-md: 8px;
   --q-radius-lg: 16px;
+
+  /* Hauteur des contrôles — **une seule échelle** pour les boutons et les champs :
+     un `<q-btn>` et un `<q-input>` sur la même ligne ont la même hauteur (36 px), et
+     leur variante dense la même hauteur resserrée (30 px). Les champs composites
+     (`q-select`, `q-autocomplete`, `q-date-picker`, `q-input-tag`…) passent tous par
+     `.q-field__control` : ils suivent ces deux variables. */
+  --q-control-h: 36px;
+  --q-control-h-dense: 30px;
 }
 
 /* ===== Échelle des z-index =====
@@ -574,7 +582,8 @@ html.dark body {
 .q-btn {
   --q-btn-bg: var(--primary);
   --q-btn-fg: var(--primary-foreground);
-  --q-btn-h: 36px;
+  /* même échelle que les champs (--q-control-h) : bouton md = champ */
+  --q-btn-h: var(--q-control-h);
 
   position: relative;
   display: inline-flex;
@@ -690,13 +699,13 @@ html.dark body {
 
 /* — tailles — */
 .q-btn--sm {
-  --q-btn-h: 30px;
+  --q-btn-h: var(--q-control-h-dense);
   font-size: 13px;
   padding: 0 12px;
 }
 
 .q-btn--md {
-  --q-btn-h: 36px;
+  --q-btn-h: var(--q-control-h);
   font-size: 14px;
   padding: 0 16px;
 }
@@ -736,7 +745,7 @@ html.dark body {
 }
 
 .q-btn--dense {
-  --q-btn-h: 30px;
+  --q-btn-h: var(--q-control-h-dense);
   padding: 0 8px;
 }
 
@@ -2224,8 +2233,17 @@ html.dark body {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  /* Hauteur de **contenu** (hors bordure) : c'est elle que les natifs et les zones
+     varient — `label-inside` + `filled` réserve le haut au label, elle diminue donc. */
+  --q-field-content-h: calc(var(--q-control-h) - 2px);
+  /* hauteur des contrôles : la même que le bouton par défaut (`--q-control-h`) */
+  min-height: var(--q-control-h);
   padding: 0 12px;
+  /* ⚠️ Le texte du contrôle (affichage d'un select/picker, préfixe/suffixe) ne doit PAS
+     hériter du line-height de la page : avec un thème à 1,75 (la doc), une ligne fait
+     24,5 px et dépasse la zone de contenu (22 px en `filled` + label-inside) → le champ
+     regrandissait à 38 px. 1,25 em = 17,5 px à 14 px : toujours sous la zone. */
+  line-height: 1.25;
   /* Fond du champ, partagé par TOUS les champs (QInput, QSelect, QAutocomplete,
      QDatePicker, QCountryPicker, QInputTag, QInputOtp…). Surchargeable globalement via
      `--q-field-bg` (héritée par le sous-arbre) — `theme.vars: { "--q-field-bg": "…" }` —
@@ -2270,7 +2288,8 @@ html.dark body {
 }
 
 .q-field--dense .q-field__control {
-  min-height: 32px;
+  --q-field-content-h: calc(var(--q-control-h-dense) - 2px);
+  min-height: var(--q-control-h-dense);
 }
 
 .q-field--error .q-field__control {
@@ -2290,7 +2309,8 @@ html.dark body {
 .q-input .q-field__native {
   flex: 1;
   min-width: 0;
-  height: 38px;
+  /* hauteur de contenu du contrôle (34 px par défaut, moins en `filled` + label-inside) */
+  height: var(--q-field-content-h);
   padding: 0;
   border: none;
   outline: none;
@@ -2306,10 +2326,15 @@ html.dark body {
 
 .q-input textarea.q-field__native {
   height: auto;
-  min-height: 38px;
-  padding: 10px 0;
+  min-height: var(--q-field-content-h);
+  /* 7 + 20 (1 ligne) + 7 + 2 bordure = --q-control-h */
+  padding: 7px 0;
   resize: none;
   overflow: hidden;
+}
+
+.q-field--dense.q-input textarea.q-field__native {
+  padding: 5px 0;
 }
 
 .q-field__label {
@@ -2354,12 +2379,15 @@ html.dark body {
 .dark .q-field--label-inside.q-field--outlined {
   --q-field-notch-bg: var(--q-field-bg, var(--background));
 }
+/* Label-inside : le label flottant n'ajoute **pas** de hauteur — sur la bordure (outlined)
+   ou dans le haut du fond (filled, ci-dessous), il ne consomme pas la zone de texte. Le
+   champ garde donc `--q-control-h` (36 px) / `--q-control-h-dense` (30 px), comme les
+   autres. */
 .q-field--label-inside .q-field__control {
-  /* Place pour le label remonté + la valeur */
-  min-height: 48px;
+  min-height: var(--q-control-h);
 }
 .q-field--label-inside.q-field--dense .q-field__control {
-  min-height: 40px;
+  min-height: var(--q-control-h-dense);
 }
 .q-field--label-inside .q-field__label {
   z-index: 1;
@@ -2374,19 +2402,26 @@ html.dark body {
   background: var(--q-field-notch-bg);
   border-radius: 3px;
 }
-/* Filled : label en haut du fond, valeur en bas */
+/* Filled : label en haut du fond, valeur en bas — le haut du fond est réservé au label
+   (12 px / 9 px en dense), le contenu se raccourcit d'autant : 12 + 22 + 2 = 36 px. */
 .q-field--label-inside.q-field--filled .q-field__control {
-  min-height: 52px;
-  padding-top: 16px;
-}
-.q-field--label-inside.q-field--dense.q-field--filled .q-field__control {
-  min-height: 44px;
+  --q-field-content-h: calc(var(--q-control-h) - 14px);
+  min-height: var(--q-control-h);
   padding-top: 12px;
 }
+.q-field--label-inside.q-field--dense.q-field--filled .q-field__control {
+  --q-field-content-h: calc(var(--q-control-h-dense) - 12px);
+  min-height: var(--q-control-h-dense);
+  padding-top: 9px;
+}
 .q-field--label-inside.q-field--float.q-field--filled .q-field__label {
-  top: 6px;
+  top: 2px;
   transform: none;
-  font-size: 11px;
+  font-size: 10px;
+}
+.q-field--label-inside.q-field--dense.q-field--float.q-field--filled .q-field__label {
+  top: 1px;
+  font-size: 9px;
 }
 /* Borderless : aucune bordure à couper → le label remonte au-dessus du texte */
 .q-field--label-inside.q-field--float.q-field--borderless .q-field__label {
@@ -2487,7 +2522,9 @@ html.dark body {
    1 ligne de 20px, soit la hauteur exacte du champ simple. */
 .q-input-textarea .q-field__control {
   align-items: flex-start;
-  padding: 10px 12px;
+  /* 7 + 20 (1 ligne) + 7 + 2 bordure = --q-control-h : un textarea d'une ligne a la
+     même hauteur qu'un champ simple */
+  padding: 7px 12px;
 }
 
 .q-input-textarea .q-field__native {
@@ -2521,7 +2558,21 @@ html.dark body {
 }
 
 .q-field--dense.q-input-textarea .q-field__control {
-  padding: 7px 10px;
+  padding: 5px 10px;
+}
+
+/* Textarea + `label-inside` + `filled` : le haut du fond porte le label — le textarea
+   perd son padding vertical pour tenir dans `--q-control-h` (12 + 20 + 2 + 2 = 36). */
+.q-field--label-inside.q-field--filled.q-input-textarea .q-field__control {
+  padding-top: 12px;
+  padding-bottom: 2px;
+}
+.q-field--label-inside.q-field--filled.q-input-textarea .q-field__native {
+  padding: 0;
+}
+.q-field--label-inside.q-field--dense.q-field--filled.q-input-textarea .q-field__control {
+  padding-top: 9px;
+  padding-bottom: 1px;
 }
 
 .q-field--dense.q-input-textarea .q-field__native {
@@ -2667,6 +2718,101 @@ html.dark body {
   display: none;
 }
 
+/* ===== QFileFormat — marqueur de type de fichier =====
+   Une page SVG à coin replié + glyphe + libellé du format. Tout est piloté par
+   `--qff-size` (largeur ; la hauteur vaut 1,2 × la largeur) et la teinte du format
+   `--qff-accent` / `--qff-accent-fg` posée inline par le composant (déduite de la famille ou
+   de la prop `color`). Variables dérivées : `--qff-tone` (couleur effective — le gris du
+   variant `neutral`), `--qff-page` (fond de la page), `--qff-stroke` (trait),
+   `--qff-ink` (glyphe + libellé) et `--qff-fold` (coin replié). */
+.q-file-format {
+  --qff-size: 40px;
+  --qff-tone: var(--qff-accent, var(--primary, #1976d2));
+  --qff-tone-fg: var(--qff-accent-fg, var(--primary-foreground, #fff));
+  --qff-page: var(--qff-tone);
+  --qff-stroke: var(--qff-tone);
+  --qff-ink: var(--qff-tone-fg);
+  --qff-fold: color-mix(in srgb, var(--qff-tone) 74%, #fff);
+  position: relative;
+  display: inline-block;
+  width: var(--qff-size);
+  height: calc(var(--qff-size) * 1.2);
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+  user-select: none;
+}
+
+/* — Variantes d'apparence — */
+.q-file-format--soft {
+  --qff-page: color-mix(in srgb, var(--qff-tone) 14%, transparent);
+  --qff-stroke: color-mix(in srgb, var(--qff-tone) 42%, transparent);
+  --qff-ink: var(--qff-tone);
+  --qff-fold: color-mix(in srgb, var(--qff-tone) 26%, transparent);
+}
+
+.q-file-format--outline {
+  --qff-page: transparent;
+  --qff-stroke: var(--qff-tone);
+  --qff-ink: var(--qff-tone);
+  --qff-fold: color-mix(in srgb, var(--qff-tone) 12%, transparent);
+}
+
+/* `neutral` (soft gris) ou gris-dessus : le glyphe et le libellé gardent un contraste
+   lisible même sur un `outline` — sinon l'encre = le trait. */
+.q-file-format--outline.q-file-format--neutral {
+  --qff-ink: var(--foreground);
+}
+
+/* `neutral` = le soft en gris (compose les deux classes) */
+.q-file-format--neutral {
+  --qff-tone: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  --qff-tone-fg: var(--background, #fff);
+}
+
+/* — Page, coin replié, glyphe, libellé — */
+.q-file-format__page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.q-file-format__sheet {
+  fill: var(--qff-page);
+  stroke: var(--qff-stroke);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.q-file-format__fold {
+  fill: var(--qff-fold);
+  stroke: none;
+}
+
+.q-file-format__glyph {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  /* largeur/hauteur en px : les attributs `width="1em"` d'Iconify sont des attributs de
+     présentation, donc écrasés par cette règle (priorité CSS > attribut). */
+  width: calc(var(--qff-size) * 0.34);
+  height: calc(var(--qff-size) * 0.34);
+  transform: translate(-50%, -50%);
+  color: var(--qff-ink);
+  pointer-events: none;
+}
+
+/* Libellé dans le SVG (unités du viewBox 40×48) : sa `font-size` est posée en attribut
+   par le composant, proportionnelle à la longueur du texte. Ici, seulement l'encre. */
+.q-file-format__label {
+  fill: var(--qff-ink);
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
 /* ===== QFilePicker ===== */
 .q-file-picker {
   display: flex;
@@ -2711,10 +2857,6 @@ html.dark body {
   object-fit: cover;
 }
 
-.q-file-picker__file-icon {
-  width: 22px;
-  height: 22px;
-}
 
 .q-file-picker__info {
   flex: 1;
@@ -4338,6 +4480,129 @@ html.dark body {
   color: #fff;
 }
 
+/* ===== QSwitch — interrupteur binaire (piste + pouce) =====
+   Les dimensions viennent de `lib/switch.ts` (`switchMetrics`), posées inline en
+   `--q-switch-*` par le composant ; les fallbacks valent la taille `md` (38 × 22).
+   État allumé = `--q-switch-color` (token ou hex de la prop `color`). L'état éteint
+   passe par `--q-switch-off-bg` pour que le mode sombre n'ait qu'une variable à changer. */
+.q-switch {
+  --q-switch-w: 38px;
+  --q-switch-h: 22px;
+  --q-switch-pad: 2px;
+  --q-switch-thumb: calc(var(--q-switch-h) - 2 * var(--q-switch-pad));
+  --q-switch-travel: calc(var(--q-switch-w) - var(--q-switch-h));
+  --q-switch-color: var(--primary);
+  /* Pouce (et icône) posés sur la piste allumée : le foreground du token de couleur */
+  --q-switch-fg: var(--primary-foreground, #fff);
+  --q-switch-off-bg: rgb(0 0 0 / 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  vertical-align: middle;
+}
+
+.q-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Piste : gris neutre éteint → couleur de la prop allumée */
+.q-switch__track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--q-switch-w);
+  height: var(--q-switch-h);
+  flex-shrink: 0;
+  padding: var(--q-switch-pad);
+  border-radius: 999px;
+  background-color: var(--q-switch-off-bg);
+  transition: background-color 0.18s ease;
+}
+
+.q-switch--on .q-switch__track {
+  background-color: var(--q-switch-color);
+}
+
+/* keep-color : l'état éteint garde la teinte de la couleur (piste translucide) */
+.q-switch--keep-color .q-switch__track {
+  background-color: color-mix(in srgb, var(--q-switch-color) 32%, transparent);
+}
+
+/* Pouce : pastille blanche qui glisse de 0 à `--q-switch-travel` */
+.q-switch__thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--q-switch-thumb);
+  height: var(--q-switch-thumb);
+  border-radius: 50%;
+  background-color: #fff;
+  color: rgb(0 0 0 / 0.55);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 2px 6px rgb(0 0 0 / 0.12);
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+
+.q-switch--on .q-switch__thumb {
+  transform: translateX(var(--q-switch-travel));
+  /* pastille de la couleur du foreground : lisible sur piste claire comme foncée */
+  background-color: var(--q-switch-fg);
+  color: var(--q-switch-color);
+}
+
+.q-switch__icon {
+  width: calc(var(--q-switch-thumb) * 0.62);
+  height: calc(var(--q-switch-thumb) * 0.62);
+}
+
+.q-switch:focus-visible .q-switch__track {
+  outline: 2px solid var(--q-switch-color);
+  outline-offset: 2px;
+}
+
+.q-switch__label {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.q-switch--dense {
+  gap: 6px;
+}
+
+.q-switch--dense .q-switch__label {
+  font-size: 13px;
+}
+
+/* État éteint en sombre : le gris noir 25 % disparaît sur fond foncé. Une seule variable
+   à changer → l'état allumé (`--q-switch-color`) reste intact. */
+.q-switch--dark {
+  --q-switch-off-bg: rgb(255 255 255 / 0.28);
+  color: #fff;
+}
+
+.dark .q-switch {
+  --q-switch-off-bg: rgb(255 255 255 / 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-switch__track,
+  .q-switch__thumb {
+    transition: none;
+  }
+}
+
 /* ===== QAutocomplete ===== */
 .q-autocomplete {
   position: relative;
@@ -5359,7 +5624,8 @@ a.q-breadcrumbs__el:hover {
   border-radius: 0;
 }
 
-.q-skeleton--QToggle {
+.q-skeleton--QToggle,
+.q-skeleton--QSwitch {
   width: 52px;
   height: 28px;
   border-radius: 14px;
@@ -9280,9 +9546,15 @@ a.q-breadcrumbs__el:hover {
 .q-input-tag__control {
   flex-wrap: wrap;
   gap: 6px;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  /* 4 + puce 23 + 4 + bordures 2 = 33 < 36 : une puce tient dans la hauteur du champ */
+  padding-top: 4px;
+  padding-bottom: 4px;
   cursor: text;
+}
+/* Dense : la puce dépasse la hauteur resserrée → padding réduit (2 + 23 + 2 + 2 = 29) */
+.q-field--dense.q-input-tag .q-input-tag__control {
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 .q-input-tag__chip {
   display: inline-flex;
@@ -9923,15 +10195,16 @@ a.q-breadcrumbs__el:hover {
   flex-wrap: wrap;
 }
 .q-input-otp__box {
-  width: 48px;
-  height: 48px;
+  /* même hauteur que les autres champs (`--q-control-h`) */
+  width: var(--q-control-h);
+  height: var(--q-control-h);
   padding: 0;
   border: 1px solid rgb(0 0 0 / 0.22);
   border-radius: var(--q-radius);
   background: #fff;
   color: var(--foreground);
   font: inherit;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   text-align: center;
   caret-color: var(--primary);
@@ -9965,14 +10238,20 @@ a.q-breadcrumbs__el:hover {
   box-shadow: 0 0 0 1px var(--negative);
 }
 .q-input-otp__box--sm {
-  width: 36px;
-  height: 36px;
-  font-size: 16px;
+  width: var(--q-control-h-dense);
+  height: var(--q-control-h-dense);
+  font-size: 15px;
 }
 .q-input-otp__box--lg {
-  width: 56px;
-  height: 56px;
-  font-size: 24px;
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+}
+/* dense (sans `size`) : la hauteur resserrée, comme les autres champs */
+.q-input-otp.q-field--dense .q-input-otp__box {
+  width: var(--q-control-h-dense);
+  height: var(--q-control-h-dense);
+  font-size: 15px;
 }
 .q-input-otp__separator {
   font-size: 16px;
@@ -10644,13 +10923,6 @@ a.q-breadcrumbs__el:hover {
   object-fit: cover;
 }
 
-.q-spreadsheet__attachment-icon {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-  color: rgb(0 0 0 / 0.55);
-}
-
 .q-spreadsheet__attachment-name {
   max-width: 140px;
   overflow: hidden;
@@ -10721,7 +10993,6 @@ a.q-breadcrumbs__el:hover {
   border-color: rgb(255 255 255 / 0.3);
   background: rgb(255 255 255 / 0.11);
 }
-.dark .q-spreadsheet__attachment-icon,
 .dark .q-spreadsheet__attachment-x,
 .dark .q-spreadsheet__attachment-add {
   color: rgb(255 255 255 / 0.6);
@@ -12183,6 +12454,23 @@ a.q-breadcrumbs__el:hover {
 .dark .q-map .maplibregl-ctrl button .maplibregl-ctrl-icon {
   filter: invert(1) brightness(1.7);
 }
+/* Attribution (obligatoire pour OpenStreetMap) : le texte héritait du `--foreground` du
+   thème (quasi blanc en sombre) sur un fond blanc translucide → illisible sur la carte
+   claire. Même traitement que l'attribution Leaflet plus bas. */
+.q-map .maplibregl-ctrl-attrib,
+.q-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgb(255 255 255 / 0.75);
+  color: #333;
+  font-size: 11px;
+}
+.q-map .maplibregl-ctrl-attrib a,
+.q-map .maplibregl-ctrl-attrib a:hover {
+  color: #333;
+}
+/* Bouton « i » du repli compact : icône sombre sur le même fond blanc */
+.q-map .maplibregl-ctrl-attrib-button {
+  filter: none;
+}
 
 /* — Bulles (`className: "q-map__popup"` posé par QMap) — */
 .q-map__popup .maplibregl-popup-content {
@@ -12229,7 +12517,186 @@ a.q-breadcrumbs__el:hover {
   font-size: 13px;
 }
 
-/* Épingle maison (divIcon SVG) : annule le carré blanc `.leaflet-div-icon` */
+/* ─── Marqueurs stylés (`lib/mapMarker.ts`) ─────────────────────────────────────
+   Quatre formes — épingle (défaut), pastille ronde, carré arrondi, avatar — portant une
+   icône Iconify, une image ou un badge texte. La racine `.q-map__marker` porte les
+   variables posées inline par le composant (`--q-map-marker-size` en px, `--q-map-marker-bg`
+   le fond, `--q-map-marker-fg` l'encre du glyphe). Elle est l'élément même du `Marker`
+   MapLibre (qui lui pose `position:absolute` + `transform`) : ne JAMAIS mettre de
+   `position` ni de `transform` ici — le survol anime `.q-map__marker-inner`. */
+.q-map__marker {
+  --q-map-marker-size: 36px;
+  --q-map-marker-bg: var(--primary, #1976d2);
+  --q-map-marker-fg: var(--primary-foreground, #fff);
+  width: var(--q-map-marker-size);
+  height: var(--q-map-marker-size);
+  color: var(--q-map-marker-fg);
+  cursor: pointer;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Épingle : cadre 32 × 42 (ratio 1,3125) */
+.q-map__marker--pin {
+  height: calc(var(--q-map-marker-size) * 1.3125);
+}
+.q-map__marker-inner {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 85%;
+  transition: transform 160ms ease;
+}
+.q-map__marker:hover .q-map__marker-inner {
+  transform: scale(1.08);
+}
+/* Épingle : silhouette SVG (le coin du viewBox = la pointe, l'ombre suit la forme) */
+.q-map__marker-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.28));
+}
+.q-map__marker-pin {
+  fill: var(--q-map-marker-bg);
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+/* ⚠️ Leaflet applique `z-index: 200` à tout `svg` de la carte (`.leaflet-map-pane svg`) :
+   la silhouette passait AU-DESSUS de la tête (icône, image, badge, point) et la masquait.
+   Spécificité (0,2,0) pour gagner sur (0,1,1), et tête au-dessus. */
+.q-map .q-map__marker-shape {
+  z-index: 0;
+}
+.q-map .q-map__marker-head {
+  z-index: 1;
+}
+/* Tête de l'épingle : le disque de 25,2 unités sur 32 × 42 (carré, centré) */
+.q-map__marker--pin .q-map__marker-head {
+  position: absolute;
+  left: 10.625%;
+  top: 7.143%;
+  width: 78.75%;
+  height: 60%;
+  display: grid;
+  place-items: center;
+}
+/* Pastille, carré, avatar : la forme EST le conteneur */
+.q-map__marker--dot .q-map__marker-head,
+.q-map__marker--square .q-map__marker-head,
+.q-map__marker--avatar .q-map__marker-head {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.q-map__marker--dot .q-map__marker-inner,
+.q-map__marker--square .q-map__marker-inner,
+.q-map__marker--avatar .q-map__marker-inner {
+  background: var(--q-map-marker-bg);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.28);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.q-map__marker--dot .q-map__marker-inner,
+.q-map__marker--avatar .q-map__marker-inner {
+  border-radius: 50%;
+}
+.q-map__marker--avatar .q-map__marker-inner {
+  border-width: 3px;
+}
+.q-map__marker--square .q-map__marker-inner {
+  border-radius: calc(var(--q-map-marker-size) * 0.28);
+}
+/* Contenu : icône Iconify (préfixe lucide, les gabarits sont en `stroke="currentColor"`), image, badge */
+.q-map__marker-icon {
+  display: block;
+  width: 56%;
+  height: 56%;
+  color: inherit;
+}
+.q-map__marker--pin .q-map__marker-icon {
+  width: 60%;
+  height: 60%;
+}
+.q-map__marker-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+/* Tête vide (marqueur sans icône, sans image ni badge : juste une couleur) → un point
+   plein centré, comme l'épingle classique. `:empty` cesse de matcher dès que l'icône
+   distante arrive (voir `hydrateMarkerIcon`). */
+.q-map__marker-head:empty::after {
+  content: "";
+  display: block;
+  width: 32%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--q-map-marker-fg);
+  opacity: 0.92;
+}
+.q-map__marker--dot .q-map__marker-head:empty::after,
+.q-map__marker--square .q-map__marker-head:empty::after,
+.q-map__marker--avatar .q-map__marker-head:empty::after {
+  width: 36%;
+}
+.q-map__marker-badge {
+  color: var(--q-map-marker-fg);
+  font-size: calc(var(--q-map-marker-size) * 0.36);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  text-align: center;
+}
+/* Halo pulsant (`pulse`) : premier enfant du marqueur → peint sous la forme */
+.q-map__marker-pulse {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--q-map-marker-bg);
+  opacity: 0;
+  pointer-events: none;
+  animation: q-map-marker-pulse 1.8s ease-out infinite;
+}
+.q-map__marker--pin .q-map__marker-pulse {
+  left: 10.625%;
+  top: 7.143%;
+  width: 78.75%;
+  aspect-ratio: 1;
+}
+.q-map__marker--dot .q-map__marker-pulse,
+.q-map__marker--square .q-map__marker-pulse,
+.q-map__marker--avatar .q-map__marker-pulse {
+  inset: 0;
+}
+@keyframes q-map-marker-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-map__marker-pulse {
+    animation: none;
+    opacity: 0;
+  }
+  .q-map__marker-inner {
+    transition: none;
+  }
+}
+
+/* Épingle maison (divIcon) : annule le carré blanc `.leaflet-div-icon` */
 .q-map .q-map__pin,
 .q-map .leaflet-div-icon {
   background: none;

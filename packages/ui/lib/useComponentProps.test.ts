@@ -11,6 +11,7 @@ import {
   isRadiusScale,
   radiusStyle,
   radiusStyleNative,
+  resolveRadius,
   radiusValue,
 } from "./useComponentProps"
 
@@ -86,5 +87,19 @@ describe("radiusStyleNative (composants « true = échelle »)", () => {
 
   it("laisse undefined inchangé", () => {
     expect(radiusStyleNative(undefined)).toBeUndefined()
+  })
+})
+
+describe("resolveRadius — prop explicite > config, false = non renseigné", () => {
+  it("une échelle explicite l'emporte sur le défaut du config", () => {
+    expect(resolveRadius("lg", "md")).toBe("lg")
+    expect(resolveRadius("none", "md")).toBe("none")
+    expect(resolveRadius(true, "md")).toBe(true) // forme native
+  })
+
+  it("`false` (prop booléenne absente, castée par Vue) laisse le config décider", () => {
+    expect(resolveRadius(false, "md")).toBe("md")
+    expect(resolveRadius(undefined, "md")).toBe("md")
+    expect(resolveRadius(false, undefined)).toBeUndefined()
   })
 })

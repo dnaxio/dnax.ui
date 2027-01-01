@@ -4992,3 +4992,495 @@ Demande owner : « progress doit être false par défaut et enrichir les exemple
 
 **Vérif** : `bun test packages/ui/lib` → 920 pass / 0 fail ; SFC compilent ;
 /docs/plugins/notify 200 (section Recipes + boutons timer/indeterminate présents).
+
+## docui : nouvelle page d'accueil (landing) — 2026-12-31
+
+Demande owner : « Fait moi une belle page index de docui ».
+
+La page `/` (collection `landing`, `content/index.md` rendue via le template docd
+`landing.vue` → `ContentRenderer`, layout `default`, donc sans wrapper `prose`) ne contenait
+que `::landing-hero` avec un iframe vers `/docs/components/btn`. Réécrite en landing complète :
+
+- `content/index.md` : hero (badge v0.1.3, headline, description, 2 CTA, 4 navLinks —
+  `Charts` ajouté) puis blocs `::landing-*`. L'iframe a été retirée.
+- 7 composants dans `docui/app/components/landing/` (auto-importés globalement, utilisables
+  dans le markdown en `::nom-kebab` — ⚠️ MDC kebab → PascalCase simple : `LandingQuickstart`,
+  pas `LandingQuickStart`) :
+  - `LandingStats.vue` — 4 chiffres clés (159 composants, 10 plugins $q, 19 marks, 7 directives),
+    valeurs tenues à la main (à recaler après un ajout).
+  - `LandingShowcase.vue` — vitrine **live** : q-btn / q-badge / q-chip / q-linear-progress /
+    q-circular-progress / q-input / q-select / q-rating / q-avatar dans des cartes + carte
+    « Try it » qui déclenche `$q.notify.show(...)` (usePlugin).
+  - `LandingFeatures.vue` — 6 cartes (API Quasar, tokens CSS, dark/system, Reka UI, Iconify,
+    module Nuxt).
+  - `LandingFamilies.vue` — 9 cartes-liens vers les familles de docs (input, btn, dialog,
+    table, tabs, app-layout, charts, maps, badge).
+  - `LandingPlugins.vue` — les 10 plugins `$q.*` avec lien vers `/docs/plugins/<slug>`.
+  - `LandingQuickstart.vue` — 3 étapes (install / module / usage) + 2 boutons vers
+    `/docs/getting-started/{installation,setup}`.
+  - `LandingFooter.vue` — CTA finale + pied de page 4 colonnes (version `v0.1.3` à garder en
+    phase avec `packages/ui/package.json`, comme le badge).
+- Style : Tailwind + tokens docd (`bg-card/40`, `border-border/60`, `text-muted-foreground`,
+  `text-primary`), icônes `<Icon name="lucide:…">` (@nuxt/icon, collection lucide embarquée).
+- ⚠️ Piège : les composants copiés dans le markdown doivent matcher la casse PascalCase
+  produite par MDC (`landing-quickstart` → `LandingQuickstart`) — sinon « Failed to resolve
+  component » silencieux et bloc invisible.
+
+**Vérif** (curl sur le dev 2009, jamais de navigateur — règle AGENTS.md) : `/` → 200,
+toutes les sections présentes (Live, not screenshots / Find your way around / Imperative APIs /
+Three lines / Start building), composants q-* rendus en SSR, classes Tailwind générées
+(`size-4.5`, `hover:border-primary/50`), 0 erreur dans le log dev. Serveur arrêté après.
+
+## docui : scène isométrique three.js sur la landing — 2026-12-31
+
+Demande owner : « Installe three js et fait une page index bien beau avec de l'isométrie ».
+
+- **`three@0.188.0`** + **`@types/three@0.188.0`** ajoutés à `docui` (devDep pour les types ;
+  three 0.188 n'embarque plus ses `.d.ts`).
+- **`docui/app/utils/isoScene.ts`** — géométrie pure (aucun DOM / WebGL, testée) :
+  `ISO_COLS/ROWS=9`, `ISO_SPACING=1.16`, `ISO_STEP=0.25`, `ISO_MAX_HEIGHT=5` ;
+  `isoHeight(i, j, t)` = îlot (retombée radiale `1 - r*0.9`) × houle croisée
+  `sin(i*0.78 + t*0.62) * cos(j*0.78 - t*0.5)`, quantifiée au pas de 0.25, bornée
+  [0.25, 5] ; `isoAccentMix(h)` (0 sous 1.4 → 1 à 5) ; `isoGridSegments()` (segments xyz
+  de la grille au sol, cols+rows segments) ; `isoX/isoZ`.
+- **`docui/app/components/landing/LandingIso.vue`** — la scène :
+  - WebGLRenderer (`alpha`, antialias, DPR ≤ 2, clear transparent), scene + group,
+    `OrthographicCamera` positionnée en (20,20,20) → direction (1,1,1) = azimuth 45° /
+    élévation 35.264° (isométrie vraie), `lookAt(0,0,0)` ;
+  - 81 cubes : `EdgesGeometry(BoxGeometry(1,1,1))` partagée + `LineSegments` par cube
+    (1 `LineBasicMaterial` par cube pour l'opacité par hauteur) + face supérieure
+    `PlaneGeometry(0.94)` rotée -π/2, `MeshBasicMaterial` accent translucide (opacity
+    0.03 → 0.25 selon `isoAccentMix`, `depthWrite:false`, DoubleSide) ;
+  - grille du sol : un seul `LineSegments` (`isoGridSegments`) → une seule couleur ;
+  - cadrage : ortho frustum `view = max(11.5, 16.8 / aspect)` → la scène projetée
+    (14.54 × 8.8, vérifié par calcul de projection) tient avec marge en desktop et mobile ;
+  - animation : houle lente t += dt, oscillation `group.rotation.y = sin(t*0.18)*0.16`
+    + parallaxe pointeur (`pointermove` sur le host, ±0.22 rad et caméra y ±2.4, lissée) ;
+  - pause hors viewport (`IntersectionObserver`), `prefers-reduced-motion` → frame statique
+    (`renderStill`), `ResizeObserver`, `MutationObserver` sur `<html class>` pour recolorer
+    au changement de thème clair/sombre (palette lue sur `documentElement.classList.contains("dark")`,
+    que le script inline de @nuxtjs/color-mode pose avant l'hydratation — `data-color-mode-forced`) ;
+  - cleanup complet dans `onBeforeUnmount` (rAF, observers, listeners, dispose geo/mat/renderer, canvas retiré) ;
+  - import dynamique `await import("three")` dans `onMounted` → three n'est pas dans le SSR.
+- **`docui/content/index.md`** : `::landing-iso` ajouté juste après `::landing-hero`.
+- **`docui/tests/isoScene.test.ts`** : 6 tests (bornes + pas de quantification, centre plus
+  haut que les coins, variation temporelle, accent, centrage, grille dans le plan du sol).
+- Styles : section avec halo radial (bleu 18 % + cyan 12 %), `mask-image` haut/bas pour
+  fondre la scène dans la page, stage 340 px (500 px ≥ sm).
+
+**Vérif** : `bun test docui/tests/isoScene.test.ts` → 6 pass ; `bun test packages/ui/lib` →
+920 pass ; SFC compile (parse 0 / template 0) ; `/` → 200 sur le dev avec la section
+« An isometric view of the design system » présente, 0 erreur dans le log ; `three` s'importe
+sous Bun (REVISION 188) ; cadrage vérifié par script de projection. Serveur dev arrêté après.
+
+## QSwitch — interrupteur binaire (nouveau composant) — 2026-12-31
+
+Demande owner : « Implement our QSwitch ». `QToggle` (Quasar) était listé comme manquant
+dans `knowledges.md` ; il est livré sous le nom **QSwitch** (nom demandé par l'owner).
+
+- **`packages/ui/components/QSwitch.vue`** — `<button role="switch">` avec `aria-checked` ;
+  API calquée sur `QCheckbox` : `modelValue`, `trueValue` (défaut true), `falseValue`
+  (défaut false), `color`, `keepColor`, `checkedIcon`, `uncheckedIcon`, `size` (sm|md|lg),
+  `dense`, `dark`, `disable`, `readonly`, `label`, `leftLabel` ; émet `update:modelValue`,
+  `focus`, `blur`, `keyup`, `keydown`. Espace / Entrée gérés par le `<button>` natif.
+  - `readonly` **ne pose pas** `disabled` (pas de grisaillement) : il pose `aria-disabled="true"`
+    et bloque le clic — distinct de `disable` (qui grise via `:disabled`), contrairement à
+    QCheckbox où les deux grisent.
+  - La classe racine n'est **pas** dupliquée (le template n'a plus de `class="q-switch"`
+    statique en plus de `rootClasses`, contrairement à QCheckbox → `q-checkbox q-checkbox`).
+- **`packages/ui/lib/switch.ts`** — métrique pure (testable) : `SWITCH_SIZES` (sm 30×18,
+  md 38×22, lg 48×28), `SWITCH_DENSE_SCALE = 0.84`, `isSwitchSize`, `switchMetrics(size, dense)`
+  → `{ width, height, pad, thumb, travel }` ; `thumb = height - 2*pad`, `travel = width - height`
+  (le pouce occupe la hauteur de la piste moins les marges). Taille inconnue → `md` ; `dense`
+  gagne sur `size` (84 % de la base de `size`). Exporté par `index.ts`.
+- **CSS** (`styles/main.css`, bloc après QCheckbox/QRadio) : variables `--q-switch-w/h/pad/
+  thumb/travel/color` posées inline par le composant + fallbacks `md`, et `--q-switch-off-bg`
+  (piste éteinte) — `.dark .q-switch` et `.q-switch--dark` ne changent QUE cette variable,
+  donc l'état allumé (`--q-switch-color`) reste intact. `keepColor` = piste teintée
+  `color-mix(color 32%, transparent)`. Pouce blanc avec icône `color` en allumé. Focus-visible
+  = outline 2px `--q-switch-color`. `prefers-reduced-motion` coupe les transitions.
+- **`QSkeleton`** : `type="QSwitch"` ajouté (+ `.q-skeleton--QSwitch`, même forme que `QToggle`).
+- **Docs** : `docui/content/docs/4.components/switch.md` (basic, colors, sizes & dense, layout
+  & label, icons, disabled & readonly, custom values, theming table, API `dnax-api`), démo
+  `docui/app/components/demos/DnaxDemoSwitch.vue` (demos `simple|colors|sizes|layout|icons|states`).
+  Nav = contenu (rien à générer). Landing : compteur 159 → **160 composants** (Stats + Footer).
+- **Tests** : `packages/ui/lib/switch.test.ts` (6 tests métrique) + bloc « QSwitch » dans
+  `styleTokens.test.ts` (variables/CSS, état allumé/éteint, dark, focus, reduced-motion,
+  rôle switch + variables inline, API, export barrel + skeleton) + 6 entrées `CONTRACTS`.
+
+**Vérif** : `bun test packages/ui/lib` → 939 pass / 0 fail ; SFC compilent (QSwitch + démo) ;
+`/docs/components/switch` 200 avec 19 `role="switch"` SSR, widths inline 30/32/38/48 px,
+`keep-color`, icônes, `aria-disabled` sur readonly, table API (`checkedIcon`, `keepColor`),
+CSS servi contient `.q-switch*`, 0 erreur dans le log dev. Serveur arrêté après.
+
+### QSwitch : pouce allumé en `--q-switch-fg` (contraste en thème sombre) — 2026-12-31
+
+Capture demandée par l'owner (« une capture q-switch ») → vérifié dans le navigateur intégré
+(`alma iab`, page `/docs/components/switch`, desktop 1440 + mobile 390-420).
+
+- **Défaut attrapé à l'écran** : dans docui (thème sombre, `--primary` = quasi blanc), la piste
+  allumée est claire et le pouce blanc → pouce invisible (on ne voyait qu'un ovale blanc).
+  En clair ça passait (primary foncé).
+- **Correctif** : le pouce allumé prend le **foreground du token de couleur** —
+  `--q-switch-fg` posé inline via `foregroundFor(props.color)` (colors.ts : `var(--<token>-foreground)`
+  pour un token, `contrastText()` pour un hex), fallback CSS `var(--primary-foreground, #fff)`.
+  `.q-switch--on .q-switch__thumb { background-color: var(--q-switch-fg); color: var(--q-switch-color) }`.
+  → piste claire = pouce sombre, piste foncée = pouce blanc. Doc (tableau theming) + test
+  `styleTokens.test.ts` mis à jour.
+- Mesures live : piste 38×22 md / 30×18 sm / 48×28 lg / 32×18 dense ; pouce 18 px, translateX 16 px
+  → marge droite 2 px (= pad), exact. Couleurs calculées : primary (docd dark) piste
+  `oklch(0.92 …)` / pouce `oklch(0.21 …)` ; info piste cyan / pouce blanc ; éteint piste
+  `rgb(255 255 255 / 0.28)` / pouce blanc. 0 débordement (doc 414 ≤ vw 420 en mobile).
+- Captures envoyées au chat : Colors, Sizes, Icons (desktop) + Colors mobile.
+
+### QSwitch : POC `variant="ios" | "md"` annulé (malentendu) — 2026-12-31
+
+L'owner avait écrit « cest bon . » pour dire **« ça va »** (réponse à « tu vas bien ? »), pas
+pour approuver le POC des variantes natives. Le POC (prop `variant`, `SWITCH_VARIANTS`,
+`normalizeSwitchVariant`, blocs CSS `.q-switch--variant-ios/md`, `--q-switch-thumb-off`,
+tests) a été **entièrement retiré** : `lib/switch.ts`, `QSwitch.vue`, `styles/main.css`,
+`index.ts`, `switch.test.ts` et `styleTokens.test.ts` sont revenus à l'état livré
+(QSwitch + correctif contraste `--q-switch-fg`).
+
+**Leçon** : un « c'est bon » ambigu ne vaut pas accord — demander une confirmation
+explicite avant de lancer un chantier (règle owner : proposition d'abord, accord explicite
+ensuite). Suite : 939 pass / 0 fail.
+
+## QChart — audit des marques (SVG SSR) : 9 défauts corrigés — 2026-12-31
+
+Demande owner : « regarde tous nos éléments de chart de q-chart ? voir si ya pas de bug ou
+d'anomalie, si oui corrige-les. Line, Bar etc. »
+
+Méthode : rendu de **chaque marque** en SVG SSR (`echarts.init(null, null, { renderer: "svg",
+ssr: true })` + `renderToSVGString()`), puis `rsvg-convert` en PNG et lecture des images —
+aucun navigateur (règle AGENTS.md). ~50 cas : les 21 types de marques + variantes (horizontal,
+négatifs, empilement %, axe droit, temps, seuils, bulles, trous, légendes, bandes, règles).
+
+**Défauts corrigés (tous dans `lib/chart.ts`, sauf mention)** :
+1. **`waterfall` cassé** — les barres étaient émises en `value: [min, max]` sur un axe
+   catégorie : ECharts lit un couple `[abscisse, ordonnée]` → seules les paires dont
+   l'abscisse tombait pile sur une catégorie sortaient (2 barres sur 5, empilées sur la 1re).
+   Réécrit comme `bar` + `base` : série **base invisible** (`__base`, empilée, silencieuse)
+   + série **delta** visible dans le même `stack` ; hauteur = `|total - base|` (toujours
+   positive — un delta négatif empilé partirait sous zéro), la couleur porte le signe ; coins
+   arrondis par point du côté libre (haut si ça monte, bas si ça descend ; droite/gauche en
+   horizontal) ; connecteurs inversés en horizontal (`[total, catégorie]`).
+2. **Barres négatives invisibles** — `valueAxis(axis, zero=true)` forçait `min: 0` dès qu'une
+   série `bar` existait → toute barre négative sortait du cadre. `hasNegativeBar` (scan des
+   valeurs `bar` < 0) désactive l'épinglage à 0 pour l'axe gauche, le droit et l'axe X
+   horizontal.
+3. **Labels de barres horizontales** — le formateur par défaut `"{c}"` imprimait « 42,Jan »
+   (le couple `[valeur, catégorie]`). Remplacé par un formateur qui lit `ordinateOfPoint(p)`
+   (la valeur, quelle que soit l'orientation) ; position par défaut `right` en horizontal.
+4. **Coins arrondis des barres horizontales** — `borderRadius: [3,3,0,0]` restait « haut »
+   même en horizontal (bouts plats côté valeur). `barCorner` suit l'orientation
+   (`[0,3,3,0]` en horizontal) ; une barre négative reçoit `barCornerNeg` par point.
+5. **Jauge : plages masquées** — la barre de progression (12 px) recouvrait les bandes de
+   performance de l'anneau (les couleurs de `bands` devenaient invisibles au-dessus de la
+   valeur). Les bandes restent sur l'anneau extérieur ; la progression passe sur un **second
+   gauge concentrique** (`radius` − 10 %, `pointer/anchor/detail/title/axisLabel/axisTick/
+   splitLine` masqués). Sans `bands`, un seul anneau (inchangé).
+6. **Jauge : deux couleurs** — `colorFor(m.fill)` était appelé pour l'anneau ET pour la
+   progression → la palette avançait deux fois et l'anneau (teal) divergeait de la
+   progression (bleu). Une seule résolution `gaugeColor`.
+7. **Sankey : libellés des nœuds terminaux coupés** — un nœud sans sortie est collé au bord
+   droit, son label par défaut (à droite) sortait du cadre. `label: { position: "left" }` sur
+   les nœuds sans flux sortant ; `right` 8 → 12.
+8. **Funnel / sankey sous la légende** — ces familles n'ont pas de `grid`, la légende (top)
+   recouvrait la première part / le premier nœud. Leur `top`/`bottom`/`left`/`right` sont
+   décalés de la bande de légende (même calcul que le `grid`).
+9. **Libellés d'histogramme** — `chartStats.ts` : `label` arrondi à 2 décimales
+   (`Number(v.toFixed(2))`) → « 2.67 – 4.33 » au lieu de « 2.6666666666666665 – 4.33333333333 ».
+10. **`rule` : libellé hors cadre / valeur parasite** — `position: "end"` écrivait le label
+    sur la marge droite (rogné) : `insideEndTop` par défaut en horizontal (vertical : `end`).
+    Et sans `label`, ECharts écrivait quand même la **valeur** au bout du trait → `label: {
+    show: false }`.
+
+**Non-bugs vérifiés au passage** (comportement normal) : treemap colorie par branche racine
+(une couleur par nœud de niveau 1, ECharts), sunburst par anneau ; `text` avec
+`textAnchor: "start"` au bord droit sort du cadre par construction ; les fuseaux temporels
+et l'empilement 100 % sont bons.
+
+**Tests** : bloc « audit 2026-12-31 : correctifs des marques » dans `chart.bi.test.ts` (10
+tests) + mise à jour des tests waterfall (nouvelle structure base + delta) et labels
+(formateur fonction au lieu de `"{c}"`). Suite **948 pass / 0 fail**.
+
+**Vérif** : `bun test packages/ui/lib` → 948 pass ; pages `/docs/charts/*` → 200 sur le dev
+(0 erreur dans le log) ; captures `alma iab` de `/docs/charts/waterfall` (cascade complète,
+rouge sur les pertes, connecteurs) et `/docs/charts/gauge` (bandes extérieures + progression
+intérieure) + mobile 390 (0 débordement : doc 414 ≤ vw 420) ; `docs/5.charts/{03.rule,12.gauge,index}.md`
+mis à jour. Serveur dev arrêté après.
+
+### QChart : titre et légende trop serrés (overview) — 2026-12-31
+
+Retour owner (capture du graphe « Overview ») : « overview et les légendes trop coincé ».
+
+- **Titre → légende** : `legendTop` valait 26 px alors que le titre en occupe 24 (fontSize 13 +
+  padding interne 5) → 3 px d'écart. Nouveau `TITLE_BAND = 24` + `TITLE_GAP = 12` →
+  `legendTop = 36`. `LEGEND_LINE` passe de 14 à 16 px (itemHeight 10 + respiration) pour la
+  place réservée dans le `grid` (`grid.top` = 36 + 16 + 24 = 76 avec titre).
+- **Entre entrées de légende** : `itemGap: 16` ajouté à `legendOption` (le défaut ECharts = 10,
+  « Cost » et « Revenue » se touchaient presque).
+- Tests ajustés (`chart.test.ts` légende/grille, `chart.bi.test.ts` funnel/sankey 52 px) +
+  nouveau test « légende et titre : placement aéré ». Suite **949 pass / 0 fail**.
+- Vérif : SVG SSR sur fond sombre + capture `alma iab` de `/docs/charts` (desktop 1440 +
+  mobile 390, 0 débordement) ; capture envoyée à l'owner. Serveur dev arrêté.
+
+## QFileFormat — marqueur de type de fichier (demande owner « ?ai besoin de ca aussi q-file-format ») — 2026-12-31
+
+Inspiré de createui.co `FileFormat`, mais **sans table de couleurs de marque** (trop lourde,
+casse en sombre) : la couleur et le glyphe viennent de notre famille (`fileFormatKind`).
+
+- **`packages/ui/lib/fileFormat.ts`** (pur, 9 tests dans `fileFormat.test.ts`) :
+  `fileFormatExtension` (dernier point, minuscules), `fileFormatLabel` (majuscules, borné à 6
+  car. `FILE_FORMAT_MAX_LABEL`, `""` → `"FILE"`), `FILE_FORMAT_COLORS` / `FILE_FORMAT_GLYPHS`
+  par famille (`pdf|document|spreadsheet|presentation|image|video|audio|archive|code|text|file`),
+  `FILE_FORMAT_SIZES` `xs 18 / sm 28 / md 40 / lg 56 px`, `FILE_FORMAT_VARIANTS`
+  `solid|soft|outline|neutral`, gardes `isFileFormatSize` / `isFileFormatVariant`.
+- **`packages/ui/components/QFileFormat.vue`** : `format` / `name` / `label` / `icon` /
+  `showIcon` / `showLabel` / `size` (nommé ou CSS) / `variant` / `color` ; racine `role="img"`
+  `aria-label="«PDF» file"`, **non focusable**. Variables CSS posées inline : `--qff-size`,
+  `--qff-accent`, `--qff-accent-fg` ; dérivées en CSS : `--qff-tone`, `--qff-page`,
+  `--qff-stroke`, `--qff-ink`, `--qff-fold` (variantes `soft` 14 % / `outline` transparent).
+- **Libellé dans le SVG** (`<text>` du viewBox 40×48, `font-size` en attribut =
+  `Math.min(9.2, 26 / longueur)`): un `<span>` HTML aurait été plancheré par la **taille de
+  police minimale du navigateur intégré (~20 px)** et se rognait sur la page (`overflow: hidden`)
+  — attrapé à la capture. Le glyphe Iconify reste en HTML absolu (`width/height` CSS écrasent
+  ses attributs `1em`).
+- **Piège couleur** : `--accent` / `--secondary` / `--primary` sont des **surfaces shadcn** dans
+  les thèmes docd (ex. `--accent = oklch(0.274 …)` en sombre) → la famille image/vidéo utilise
+  un hex `#8b5cf6`, les autres les tokens Material (`--negative`, `--info`, `--positive`,
+  `--warning`). La démo `Custom` utilise `color="info"`, pas `color="accent"`.
+- **Branchement** : `QFilePicker` (ligne non-image), `QUploader` (tuile non-image),
+  `QSpreadsheet` (pièce jointe) rendent `<q-file-format … size="sm|xs" variant="soft">` à la
+  place des icônes lucide monochromes ; `ICON_BY_KIND` / `ATTACHMENT_ICONS` retirés, règles CSS
+  mortes `q-file-picker__file-icon`, `q-uploader__file-icon`, `q-spreadsheet__attachment-icon`
+  supprimées. `fileIconKind` reste exporté (API publique).
+- **Doc** : `docui/content/docs/4.components/file-format.md` (6 démos
+  `DnaxDemoFileFormat.vue`), `file-picker.md` passe à `DnaxDemoFilePicker.vue` (v-model
+  attaché — sans `v-model` la sélection ne s'affiche pas). Landing : 161 composants.
+- **Vérif** : `bun test packages/ui/lib` → **968 pass / 0 fail** ; pages `file-format`,
+  `file-picker`, `uploader`, `spreadsheet` → 200 ; captures `alma iab` desktop 1440
+  (formats/variants/sizes/custom/liste) + mobile 390 (doc 413 ≤ vw 419) ; sélection simulée de
+  `nda-2026.pdf` + `budget.xlsx` dans QFilePicker → pastilles PDF/XLSX ; PDF dans QUploader →
+  pastille. Dev arrêté.
+
+### QFileFormat : radius du q-config-provider + FAILLE `useRadius` (false = non renseigné) — 2026-12-31
+
+Demande owner : « j'espère les radius de q-config-provider prennent effet aussi dessus ».
+
+- **`QFileFormat`** : prop `radius?: RadiusProp` → `useRadius("QFileFormat", () => props.radius)`
+  → `radiusValue()` → `--q-radius` en px → **conversion en unités du viewBox** (page 40 × 48) par
+  `fileFormatCornerUnits(size, px)` puis `fileFormatPagePath(units)` qui recalcule le `d` du SVG
+  (`a{r} {r} 0 0 1` aux trois coins carrés, la diagonale du coin replié reste). Sans `radius` :
+  coin d'origine (2 unités). `true` = `md`. Le radius est un px CSS **ramené à l'échelle de la
+  page** (même `md` sur `size="sm"` et `size="lg"`), borné à `FILE_FORMAT_CORNER_MAX` (11) pour
+  ne pas manger le coin replié. Exporté : `fileFormatPagePath`, `fileFormatCornerUnits`,
+  `fileFormatSizePx`, `FILE_FORMAT_PAGE`, `FILE_FORMAT_CORNER`, `FILE_FORMAT_CORNER_MAX`.
+- **FAILLE découverte en vérifiant le chemin config (touche TOUS les composants)** :
+  `useRadius` faisait `toValue(own) ?? defaults.radius`. Or `radius?: RadiusProp` inclut
+  `boolean` → Vue **caste toute prop booléenne absente en `false`** → `false ?? "md"` = `false`,
+  donc `componentProps.QCard.radius` et `componentProps.default.radius` n'étaient **jamais lus**
+  (le radius du config-provider ne marchait que sur les composants dont la prop n'est pas
+  booléenne, ou jamais). Correctif : `resolveRadius(own, fallback)` — `own === undefined ||
+  own === false ? fallback : own`. « Carré » = l'échelle `none` (0px), pas `false`. Test dans
+  `useComponentProps.test.ts`.
+- Doc : section **Radius** dans `4.components/file-format.md` (+ démo `radius`),
+  `2.layouts/1.config-provider.md` : ligne `QFileFormat` dans le tableau `radius: true`,
+  et `QFileFormat` ajouté à la scène démo du config-provider.
+- Vérif : `bun test packages/ui/lib` → **976 pass / 0 fail** ; dans le navigateur intégré la
+  pastille de la démo config-provider passe de `M8 2 … a2` (défaut) à `M14 2 … a8` (radius `md`
+  hérité du provider) — mesuré sur le `d` du SVG ; captures radius none→lg + scène
+  config-provider. Dev arrêté.
+
+## QMap — audit et correctifs (2026-12-31)
+
+Demande owner : « maintenant pour q-map audit et corrige les anomalies ».
+
+1. **Tuiles raster vides en `provider="openstreetmap"` (et repli sans clé)** : `QMap` passait
+   `tiles: ""` (default) et `map.ts` faisait `input.tiles ?? OSM_TILES` → `"" ?? …` = `""`,
+   d'où un style `{ tiles: [""], attribution: "" }` : **aucune tuile, aucune attribution**.
+   → helper `tileSource(value, fallback)` (chaîne vide/blanche = absent) pour `osmStyle` dans
+   `mapOptionsOf` et `maplibreStyle`.
+2. **`dark` jamais appliqué / contrôles éteints** : `dark?: boolean` et `navigation?: boolean|string`
+   etc. sans `default` → Vue les castait en `false` → `props.dark ?? documentDark` toujours
+   `false` (styles en clair sur thème sombre) et `navigationControl/geolocateControl: false`
+   passés au SDK (aucun contrôle). → `withDefaults` : `dark: undefined`, `terrain: undefined`,
+   `navigation: undefined`, `geolocate: undefined`, `scale: undefined`, `fullscreen: undefined`.
+3. **Style OSM recréé à chaque zoom** : `styleForProvider` lisait `engineOptions`, qui dépend
+   de `center` / `zoom` → nouvel objet de style → `setStyle()` (rechargement des tuiles) à
+   chaque zoom. → computed dédié `osmRasterStyle` (ne dépend que de `tiles`/`attribution`).
+4. **Raster rechargé au basculement clair/sombre** : le watcher `[styleForProvider, isDark]`
+   rappelait `setStyle` pour le raster (carte claire fixe, variante DARK inexistante) →
+   `nextDark = raster ? appliedDark : dark`.
+5. **`stage` retiré de `MAP_STYLE_KEYS`** : absent de `MapStyle` du SDK v4 → passait en ID
+   brut inconnu, carte vide. (Doc maptiler + index mises à jour.)
+6. **Attribution MapLibre illisible** : héritait de `--foreground` (quasi blanc en sombre) sur
+   fond blanc translucide → CSS `.q-map .maplibregl-ctrl-attrib` forcé `#333` sur
+   `rgb(255 255 255 / .75)`, liens inclus, bouton « i » sans filtre.
+7. **`component-props` inexistant dans la doc** : `:component-props="{ QMap: { apiKey } }"`
+   → `:theme="{ componentProps: { QMap: { apiKey } } }"` (index + maptiler).
+8. **Tokens de couleur des marques** : `mark.color` ne reconnaissait que `COLOR_TOKENS` de
+   q-chart → `secondary`/`accent` passaient comme couleur CSS invalide. `MARK_TOKENS =
+   [...COLOR_TOKENS, ...TOKEN_COLORS]`.
+9. **Libellés i18n** : `label` par défaut `"Carte"` (fr en dur) → `""` + `useConfigLang()`
+   (`Map` / `Carte`, `Loading the map…` / `Chargement de la carte…`).
+10. **Type `provider`** élargi à `QMapProviderInput` (les alias `osm`, `map-libre`… étaient
+    refusés par le type) ; warning « fournisseur inconnu » complété avec `maplibre`.
+
+Tests : `map.test.ts` +5 (stage absent, tuiles vides, source personnalisée),
+`booleanProps.test.ts` (3) ; suite **984 pass / 0 fail**. Vérifs navigateur : carte sombre
+avec contrôles (`Streets Dark`), OSM avec tuiles + attribution lisible, MapLibre 2 groupes de
+contrôles, changement de style `dataviz` → `Dataviz Dark`.
+
+### QMap : type `map-style` aligné sur la doc — 2026-12-31 19:2x
+
+`mapStyle?: string` refusait l'objet de style pourtant documenté (« a style object » —
+`04.maplibre.md`) → `string | Record<string, any>`. Suite 984 pass. Vérif mobile 390 :
+`doc 414 ≤ vw 419`, 2 groupes de contrôles, overlay retiré. Dev arrêté.
+
+## QMap : styles gratuits OpenFreeMap + CARTO en noms courts (2027-01-01 00:2x)
+
+Demande owner : « ya til d'autres map gratuite bien beau » → liste proposée (OpenFreeMap,
+CARTO) puis « vas y et mets a jour la doc avec carto et openfreemap ».
+
+- **`lib/map.ts`** : `MAPLIBRE_FREE_STYLES` (liberty | bright | positron → OpenFreeMap
+  `https://tiles.openfreemap.org/styles/<id>` ; voyager | carto-positron | dark-matter →
+  `https://basemaps.cartocdn.com/gl/<id>-gl-style/style.json`), `MAPLIBRE_FREE_ALIASES`
+  (dark, darkmatter → dark-matter ; carto → carto-positron), `MAPLIBRE_DARK_STYLE` =
+  dark-matter, `freeMaplibreStyle(key, dark)`. `maplibreStyle()` résout ces noms **avant**
+  le repli URL → `known: true`, plus d'avertissement.
+- **Mode sombre** : OpenFreeMap n'a QUE des styles clairs → `dark: true` bascule
+  positron/liberty/bright sur `dark-matter` (sinon carte claire illisible en sombre).
+  `QMapOptionsInput.dark` ajouté ; `QMap.vue` passe `dark: isDark.value` à
+  `maplibreOptionsOf` ET le moteur MapLibre transmet `dark` à `setStyle`
+  (`mapMaplibre.ts` : `maplibreStyle({ style, dark })`).
+- **Démo** `free-styles` dans `DnaxDemoMap.vue` (5 boutons + carte `:dark="false"` pour
+  montrer le style clair tel quel dans une doc sombre).
+- **Doc** : `6.maps/04.maplibre.md` nouvelle section « Free styles — OpenFreeMap & CARTO »
+  (table + démo + dark mode + attribution CARTO) ; `6.maps/index.md` : provider maplibre
+  mentionne les two catalogues ; JSDoc de `mapStyle` dans QMap.vue.
+- **Tests** : 6 nouveaux dans `map.test.ts` (noms courts, dark, alias, inconnu inchangé,
+  maplibreOptionsOf dark, URLs https). Suite **990 pass / 0 fail**.
+- **Vérif** : dev 2009, page /docs/maps/maplibre 200 ; dans le navigateur la carte de la
+  démo charge `sources: ne2_shaded, openmaptiles` (positron) et dark-matter → `protomaps`
+  (`Dark Matter (Protomaps)`), attribution « MapLibre | © OpenStreetMap contributors ©
+  CARTO » lisible (#333 sur blanc 75%). ⚠️ l'émulation mobile iab n'a pas repris effet dans
+  cette session (innerWidth reste 1547 malgré `viewport 390 844 --mobile`) — non revérifié
+  en 390. Dev arrêté.
+
+## QMap — marqueurs stylés : icône Iconify, image, formes (2027-01-01 00:3x–01:0x)
+
+Demande owner : « pour les marker je veux des markers bien beaux et stylés et une API qui
+nous permet d'ajouter des icons facilement, soit de Iconify, soit une image qu'on a, soit un
+lien d'image URL ».
+
+- **Nouveau `packages/ui/lib/mapMarker.ts`** (pur + 2 fonctions DOM) : `markerShapeOf`
+  (`pin` défaut | `dot` | `square` | `avatar`), `markerSizeOf` (36 px, borne 16–96),
+  `markerHeight` (épingle = 1,3125 × largeur), `markerAnchor` (pointe / centre),
+  `markerPopupOffset`, `looksLikeImageSource`, `safeImageUrl` (https/http, blob:, data:image,
+  chemins relatifs ; javascript:/vbscript:/data:text refusés), `markerImageOf`,
+  `markerIconNameOf` (préfixe `lucide:` implicite), `markerBadgeOf` (4 car. max),
+  `synchronousIcon` (getIcon + buildIcon + replaceIDs), `loadMarkerIcon` (loadIcon API),
+  `markerIconMarkup`, `markerMarkup` (chaîne HTML), `createMarkerElement` (DOM) et
+  `hydrateMarkerIcon` (remplit la tête dès que l'icône distante arrive).
+- **Nouvelles clés de marque** (QMapMark) : `icon` (nom Iconify ou URL), `image`, `shape`,
+  `size`, `badge`, `pulse`. `QMAP_MARK_SHAPES` / `isMapMarkShape` exportés.
+- **Couleurs** : `MapEngineInput.color` → `colors()` qui renvoie `{ bg, fg }` — un token
+  reste une variable CSS (`var(--primary)`, `var(--primary-foreground)`) pour suivre le
+  thème sans reconstruire ; une couleur libre est normalisée + `contrastText`.
+- **Moteurs** : `buildMapLibreMarks` pose `element` + `anchor` (mapMarker) et un décalage de
+  bulle **vertical** `[0, -clearance]` (un rayon numérique faisait partir la bulle sur le
+  côté : anchor-left/right). `mapLeaflet` : `divIcon` autour du même élément, tailles et
+  ancres calculées ; ancien `pinIcon` SVG monochrome supprimé.
+- **CSS** (bloc « Marqueurs stylés » avant le bloc Leaflet) : 4 formes, tête (icône/image/
+  badge), point par défaut `:empty::after`, halo pulsant (+ prefers-reduced-motion), hover
+  `scale(1.08)` sur `.q-map__marker-inner` (jamais de `position`/`transform` sur la racine :
+  MapLibre y pose son transform).
+- **2 pièges corrigés en vérifiant** :
+  1. **Leaflet met `z-index: 200` sur tout `svg`** (`.leaflet-map-pane svg`) → la silhouette
+     de l'épingle passait AU-DESSUS de la tête (icône/image/point invisibles). Correctif :
+     `.q-map .q-map__marker-shape { z-index: 0 }` + `.q-map .q-map__marker-head { z-index: 1 }`.
+  2. La tête vide (marqueur sans icône/image/badge) était un trou → point plein par défaut
+     (`.q-map__marker-head:empty::after`).
+- **Démo** `styled` (`DnaxDemoMap.vue`, centre `[2.33, 48.859]`, zoom 12.4) : 6 marqueurs
+  (icône lucide:star 40 px, icône + chart-3, image data-URI, avatar photo URL, pastille
+  badge 3, carré + pulse). Doc : section **Styled markers** (`6.maps/index.md`) + table des
+  clés + `03.leaflet.md`.
+- **Tests** : `mapMarker.test.ts` (21), 8 contrats dans `styleTokens.test.ts` (classes CSS,
+  z-index, reduced-motion, moteurs) ; suite **1020 pass / 0 fail**. Vérif navigateur : 10
+  marqueurs stylés sur /docs/maps, rendu des 4 formes + icône + point par défaut en Leaflet,
+  bulle au-dessus du marqueur. Dev arrêté.
+
+## Hauteur des contrôles — un seul token pour bouton et champs (2027-01-01 11:2x)
+
+Demande owner : « en mode défaut il doit avoir la même taille, pareil pour les boutons, et en
+mode dense tous les champs doivent avoir la même taille — q-select etc. ».
+
+- **Tokens dans `:root`** : `--q-control-h: 36px` et `--q-control-h-dense: 30px`.
+  `.q-btn` / `.q-btn--md` → `--q-btn-h: var(--q-control-h)` ; `.q-btn--dense` / `--sm` →
+  `var(--q-control-h-dense)`. `.q-field__control` → `min-height: var(--q-control-h)`,
+  `.q-field--dense .q-field__control` → `var(--q-control-h-dense)`.
+- La base d'un champ était **40 px** (bouton 36) et dense **32** (bouton 30) : 4 px d'écart.
+  Tous les champs composites passent par `.q-field__control` (`q-input`, `q-select`,
+  `q-autocomplete`, `q-date-picker`, `q-country-picker`, `q-input-tag`, `q-input-currency`,
+  `q-input-password`, `q-input-chat`, `q-datetime-picker`) → ils suivent automatiquement.
+- **Champs retouchés en direct** : `.q-input .q-field__native` height `calc(v - 2px)`
+  (34 px) ; `.q-field--dense.q-input .q-field__native` + `.q-field--dense .q-input .q-field__native`
+  → 28 px (⚠️ `q-input` et `q-field--dense` sont sur le MÊME élément : écrire le composé
+  `.q-field--dense.q-input`, pas seulement le descendant) ; textarea paddings 7/5 px ;
+  `.q-field--label-inside` = `calc(--q-control-h + 12)` (48) et filled +16 (52), dense
+  +10/44 → 40 et 44→40 ; `.q-input-tag__control` padding 4 px (dense 2) ; `QInputChat`
+  (`--q-input-chat-field-height` = control−2, padding 7, dense 4) ; `QInputOtp` boxes
+  `var(--q-control-h)` (36), sm = dense token (30), lg 48, + règle dense.
+- **Vérif navigateur (2026-01-01)** : `bun test packages/ui/lib` → **1024 pass** (+4
+  contrats `styleTokens.test.ts` : tokens présents, bouton/champ sur la même variable, plus
+  de 40/38/32 px en dur, champs composites alignés). Mesures live 1440 : `q-input` 36,
+  bouton md 36, sm 30, lg 48, xl 56 ; `q-select` / `q-autocomplete` /**dense** 30,
+  label-inside 48/52 ; `q-input-tag` dense 30 ; otp 36. ⚠️ Le navigateur intégré avait un
+  « minimum font size » (~24,6 px) qui étirait les champs à contenu texte (q-select 46 px) :
+  artefact de l'état du navigateur (un `div` avec `font-size:14px` inline calculait 24,6 px),
+  pas du CSS. Dev arrêté.
+- **Docs** : `btn.md` (table explicite des hauteurs + échelle partagée), `input.md`
+  (paragraphe « une hauteur pour tous les champs », override des deux tokens).
+
+## label-inside : même hauteur que les autres champs (2027-01-01 11:50)
+
+Owner : « et label inside ? avec les autres champs ».
+
+- `label-inside` surbaute de **+12 px** (48 px) et **+16 px** en `filled` (52), dense +10/+14
+  (40 / 44) : un champ à label flottant ne s'alignait donc plus sur les autres.
+- **Nouvelle variable `--q-field-content-h`** (hauteur de *contenu*, hors bordure) posée sur
+  `.q-field__control` = `calc(var(--q-control-h) - 2px)` (34) et dense
+  `calc(var(--q-control-h-dense) - 2px)` (28). `.q-input .q-field__native` et
+  `textarea.q-field__native` lisent cette variable (plus de `calc(--q-control-h - 2px)` en dur
+  ni de règle dense dédiée au natif).
+- **`label-inside`** : `min-height` redevenu `var(--q-control-h)` / dense — le label flottant
+  ne consomme pas de hauteur (sur la bordure en outlined). En **filled** le label occupe le
+  haut du fond : `padding-top: 12px` (dense 9) et `--q-field-content-h: calc(v - 14px)`
+  (dense `- 12px`), label réduit (10 px, dense 9) à `top: 2px` (dense 1) → contrôle = 36 / 30.
+- **QInputChat** : `label-inside + filled` → `--q-input-chat-field-height` = control−14
+  (dense −12), padding top 12/9, `--q-input-chat-field-padding: 0`.
+- **QInputTextarea** : `label-inside + filled` → padding top 12 / bottom 2 (dense 9/1),
+  natif sans padding vertical.
+- **Contrats** mis à jour dans `styleTokens.test.ts` (label-inside lit `--q-control-h`,
+  filled pose `--q-field-content-h: calc(var(--q-control-h) - 14px)`, natif lit
+  `var(--q-field-content-h)`). Suite **1024 pass**.
+- **Mesures** (navigateur intégré, même passe) : `default` 39 = `label-inside` 39 ;
+  `dense` 33 = `dense+label-inside` 33 ; `label-inside+filled` 39. ⚠️ Les valeurs absolues
+  sont gonflées par un **facteur de police/bordure** du navigateur intégré dans cet état
+  (un `div` en `font-size:14px` calculait 26,5 px, un `border:1px` → 2,94 px) : seule la
+  comparaison relative est fiable. `q-select`, `q-date-picker` li : 36/36.
+
+### Champs : le `line-height` de la page faussait la hauteur (2026-01-01 12:0x)
+
+Question owner : « ya pas d'anomalie j'espère ? » → audit trouvé **un résidu** : `.q-field__control`
+n'avait pas de `line-height` → les textes internes (`.q-select__display` des select/date-picker,
+`.q-field__prefix`/`__suffix`) héritaient de celui de la page. Dans la doc (1,75), une ligne à
+14 px fait **24,5 px** → en `filled` + `label-inside` (zone de contenu 22 px) le champ
+regrandissait (~38 px). → `line-height: 1.25` sur `.q-field__control` (17,5 px à 14 px).
+Contrat ajouté dans `styleTokens.test.ts`. Suite **1025 pass / 0 fail**.
+⚠️ Le navigateur intégré reste en état « police/bordure gonflées » (14 px → 26,5 px, 1 px →
+2,94 px) : seules les mesures **relatives** sont exploitables (ratio line-height 1,25 confirmé,
+`label-inside` = `def`, `dense+li` = `dense`, `filled+li` = 36 dans l'état non gonflé vu avant).
+Toutes les pages `/docs/components/*` → 200, 0 erreur dans le log. Dev arrêté.

@@ -56,6 +56,7 @@ export { default as QDialogProvider } from "./components/QDialogProvider.vue"
 export { default as QDialogTrigger } from "./components/QDialogTrigger.vue"
 export { default as QFab } from "./components/QFab.vue"
 export { default as QFabAction } from "./components/QFabAction.vue"
+export { default as QFileFormat } from "./components/QFileFormat.vue"
 export { default as QFilePicker } from "./components/QFilePicker.vue"
 export { default as QFooter } from "./components/QFooter.vue"
 export { default as QGallery } from "./components/QGallery.vue"
@@ -142,6 +143,7 @@ export { default as QSticky } from "./components/QSticky.vue"
 export { default as QSwipeCell } from "./components/QSwipeCell.vue"
 export { default as QSwiper } from "./components/QSwiper.vue"
 export { default as QSwiperSlide } from "./components/QSwiperSlide.vue"
+export { default as QSwitch } from "./components/QSwitch.vue"
 export { default as QSyntax } from "./components/QSyntax.vue"
 export { default as QTab } from "./components/QTab.vue"
 export { default as QTabPanel } from "./components/QTabPanel.vue"
@@ -362,6 +364,30 @@ export type {
   FileSelection,
   FileSelectionOptions,
 } from "./lib/fileList"
+export {
+  FILE_FORMAT_COLORS,
+  FILE_FORMAT_CORNER,
+  FILE_FORMAT_CORNER_MAX,
+  FILE_FORMAT_GLYPHS,
+  FILE_FORMAT_MAX_LABEL,
+  FILE_FORMAT_PAGE,
+  FILE_FORMAT_SIZES,
+  FILE_FORMAT_VARIANTS,
+  fileFormatCornerUnits,
+  fileFormatExtension,
+  fileFormatKind,
+  fileFormatLabel,
+  fileFormatPagePath,
+  fileFormatSizePx,
+  isFileFormatSize,
+  isFileFormatVariant,
+} from "./lib/fileFormat"
+export type {
+  FileFormatColor,
+  FileFormatKind,
+  FileFormatSize,
+  FileFormatVariant,
+} from "./lib/fileFormat"
 export { lucideIconSet } from "./lib/iconSet"
 export { icons } from "./lib/icons"
 export type { IconSetJson } from "./lib/icons"
@@ -407,3 +433,30 @@ export { vTouchRepeat } from "./lib/touchRepeat"
 export type { TouchRepeatDetails, TouchRepeatHandler } from "./lib/touchRepeat"
 export { vIntersection } from "./lib/intersection"
 export type { IntersectionValue } from "./lib/intersection"
+export { SWITCH_SIZES, SWITCH_DENSE_SCALE, isSwitchSize, switchMetrics } from "./lib/switch"
+export type { SwitchSize, SwitchMetrics } from "./lib/switch"
+export {
+  MARKER_MAX_SIZE,
+  MARKER_MIN_SIZE,
+  MARKER_SIZE,
+  PIN_HEAD,
+  PIN_PATH,
+  PIN_RATIO,
+  PIN_VIEWBOX,
+  looksLikeImageSource,
+  markerAnchor,
+  markerBadgeOf,
+  markerHeight,
+  markerIconMarkup,
+  markerIconNameOf,
+  markerImageOf,
+  markerMarkup,
+  markerPopupOffset,
+  markerShapeOf,
+  markerSizeOf,
+  safeImageUrl,
+  synchronousIcon,
+} from "./lib/mapMarker"
+export type { MarkerIconData, MarkerMarkupInput, QMapMarkerColors } from "./lib/mapMarker"
+export { QMAP_MARK_SHAPES, isMapMarkShape } from "./lib/map"
+export type { QMapMarkShape } from "./lib/map"

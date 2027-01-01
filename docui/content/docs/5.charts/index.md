@@ -59,7 +59,7 @@ at 50. Every mark brings its own `data`, so they can come from different sources
 | `image` | One image per row                    | `src` (required), `width`/`height`/`r`, `rotate` |
 | `pie`   | Pie / donut — one slice per row       | `radius`, `innerRadius`, `labels`, `fill`        |
 | `heatmap` | Heat map — one cell per row          | `fill` (the value), `labels`, `labelFormat`      |
-| `rule`  | Reference line                       | `y: [50]` (horizontal) or `x: [0]` (vertical), `label` |
+| `rule`  | Reference line                       | `y: [50]` (horizontal) or `x: [0]` (vertical), `label` (label placed inside the frame; hidden when omitted) |
 | `band`  | Threshold band (`markArea`)          | `y0`/`y1` (or `x0`/`x1`), `fill`, `opacity`, `label` |
 | `table` | The rows as a **table** (HTML)       | `columns` (`field`, `label`, `align`, `format`, `width`, `summary`), `sortBy`, `pageSize`, `totals` |
 | `gauge` | Gauge — value and target             | `min`, `max`, `target`, `bands`, `unit`          |

@@ -91,6 +91,10 @@ const props = withDefaults(defineProps<Props>(), {
   // rendue en HTML, lit ses props directement) se comporte comme les graphiques.
   linkMode: "filter",
   dimOpacity: 0.25,
+  // ⚠️ `default: undefined` OBLIGATOIRE pour une prop booléenne lue avec `??` : sans
+  // default, Vue la caste en `false` → `props.empty ?? !hasData` valait toujours `false`
+  // et l'état vide ne s'affichait jamais tout seul.
+  empty: undefined,
 })
 
 const emit = defineEmits<{

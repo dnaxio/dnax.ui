@@ -20,9 +20,13 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vu
 import type { CSSProperties } from "vue"
 import { COLOR_TOKENS } from "../lib/chart"
 import { normalizeCssColor, probeContext } from "../lib/color"
+import { contrastText, TOKEN_COLORS } from "../lib/colors"
 import {
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
+  OSM_ATTRIBUTION,
+  OSM_TILES,
+  osmStyle,
   isKnownProvider,
   leafletOptionsOf,
   mapHeight,
@@ -36,23 +40,27 @@ import {
   type QMapPick,
   type QMapPosition,
   type QMapProvider,
+  type QMapProviderInput,
 } from "../lib/map"
 import { createMapEngine, type MapEngine } from "../lib/mapEngine"
-import { useComponentProps } from "../lib/useComponentProps"
+import type { QMapMarkerColors } from "../lib/mapMarker"
+import { useComponentProps, useConfigLang } from "../lib/useComponentProps"
 
 interface Props {
   /** Fournisseur : `maptiler` (défaut), `maplibre`, `openstreetmap` ou `leaflet` —
-   *  `osm` et `openstreet` sont acceptés comme alias d'`openstreetmap` */
-  provider?: "maptiler" | "maplibre" | "openstreetmap" | "leaflet" | "osm"
+   *  `osm`, `openstreet`, `map-libre`… sont acceptés comme alias (cf. `providerOf`) */
+  provider?: QMapProviderInput
   /** Clé d'API MapTiler (repli : `componentProps.QMap.apiKey` du QConfigProvider).
    *  Sans effet avec `leaflet`. */
   apiKey?: string
   /** Style de carte : nom court (`streets`, `satellite`, `outdoor`, `dataviz`…), ID ou URL
-   *  de style. Avec `provider="maplibre"` : `demotiles` (défaut), `openstreetmap`, une URL
-   *  de style ou un objet de style. Sans effet avec `leaflet` (tuiles raster).
+   *  de style. Avec `provider="maplibre"` : `demotiles` (défaut), `openstreetmap`, les
+   *  styles gratuits sans clé (`liberty`, `bright`, `positron` — OpenFreeMap ; `voyager`,
+   *  `carto-positron`, `dark-matter` — CARTO), une URL de style ou un objet de style. Sans
+   *  effet avec `leaflet` (tuiles raster).
    *  Nommé `map-style` (et non `style`) pour ne pas entrer en collision avec l'attribut
    *  CSS `style` de Vue. */
-  mapStyle?: string
+  mapStyle?: string | Record<string, any>
   /** Gabarit de tuiles XYZ des fournisseurs raster (`openstreetmap`, `leaflet` — et
    *  `maplibre` avec `map-style="openstreetmap"`) — défaut : les tuiles OpenStreetMap */
   tiles?: string
@@ -93,8 +101,26 @@ const props = withDefaults(defineProps<Props>(), {
   mapStyle: "streets",
   tiles: "",
   attribution: "",
-  label: "Carte",
+  label: "",
+  // ⚠️ Props booléennes : `default: undefined` OBLIGATOIRE. Sans default, Vue caste en
+  // `false` toute prop booléenne absente (`dark?: boolean`, `navigation?: boolean | string`…)
+  // → `props.dark ?? documentDark` renvoyait toujours `false` (variante sombre jamais
+  // appliquée) et `navigation: false` éteignait les contrôles par défaut du SDK.
+  dark: undefined,
+  terrain: undefined,
+  navigation: undefined,
+  geolocate: undefined,
+  scale: undefined,
+  fullscreen: undefined,
 })
+
+// ─── i18n des libellés du cadre (langue du QConfigProvider, `en` par défaut) ───
+const I18N = {
+  en: { map: "Map", loading: "Loading the map…" },
+  fr: { map: "Carte", loading: "Chargement de la carte…" },
+} as const
+const configLang = useConfigLang()
+const t = (key: keyof (typeof I18N)["en"]): string => I18N[configLang.value === "fr" ? "fr" : "en"][key]
 
 const emit = defineEmits<{
   /** Carte prête — reçoit l'instance native (`Map` du SDK MapTiler, `L.Map` de Leaflet) */
@@ -130,6 +156,8 @@ const isDark = computed(() => props.dark ?? documentDark.value)
 const center = computed(() => parsePosition(props.center) ?? ([...DEFAULT_CENTER] as [number, number]))
 const zoom = computed(() => parseZoom(props.zoom) ?? DEFAULT_ZOOM)
 const frameStyle = computed<CSSProperties>(() => ({ height: mapHeight(props.height) }))
+/** Libellé accessible : prop, sinon « Map » / « Carte » selon la langue du provider */
+const ariaLabel = computed(() => props.label || t("map"))
 const apiKey = computed(() => props.apiKey || String(defaults.value.apiKey ?? ""))
 
 /** Fournisseur effectif : `maptiler` sans clé retombe sur le raster OpenStreetMap. */
@@ -153,7 +181,8 @@ const engineOptions = computed<Record<string, any>>(() => {
   }
 
   if (provider.value === "leaflet") return leafletOptionsOf(shared)
-  if (provider.value === "maplibre") return maplibreOptionsOf({ ...shared, style: props.mapStyle })
+  if (provider.value === "maplibre")
+    return maplibreOptionsOf({ ...shared, style: props.mapStyle, dark: isDark.value })
 
   return mapOptionsOf({
     ...shared,
@@ -170,11 +199,22 @@ const engineOptions = computed<Record<string, any>>(() => {
 /** Style à appliquer : la prop pour MapTiler (nom court, ID ou URL) et MapLibre (le
  *  moteur résout `demotiles` / `openstreetmap` / URL), le style raster construit pour
  *  `openstreetmap`, `undefined` pour Leaflet (pas de notion de style). */
+/** Style raster OSM : **une seule** instance tant que `tiles` / `attribution` ne bougent
+ *  pas. Ne pas lire `engineOptions` ici : ce computed dépend aussi de `center` / `zoom`,
+ *  donc chaque zoom aurait produit un nouvel objet de style — et le watcher aurait appelé
+ *  `setStyle()` (rechargement complet des tuiles) à chaque zoom. */
+const osmRasterStyle = computed(() =>
+  osmStyle(
+    props.tiles.trim() || OSM_TILES,
+    props.attribution.trim() || OSM_ATTRIBUTION,
+  ),
+)
+
 const styleForProvider = computed<any>(() =>
   provider.value === "leaflet"
     ? undefined
     : provider.value === "openstreetmap"
-      ? engineOptions.value.style
+      ? osmRasterStyle.value
       : props.mapStyle,
 )
 
@@ -182,14 +222,26 @@ const styleForProvider = computed<any>(() =>
 
 /** Token dnax (`primary`, `chart-2`…) lu sur le thème, ou couleur CSS — normalisée
  *  (`lib/color.ts`) car elle finit dans un attribut SVG/markup (cf. `.q-map` de main.css). */
-const colorOf = (color?: string): string | undefined => {
-  if (typeof color !== "string" || color.trim() === "") return undefined
-  const value = color.trim()
-  const node = el.value
-  const isToken = !!node && (COLOR_TOKENS as readonly string[]).includes(value)
-  const raw = isToken ? getComputedStyle(node).getPropertyValue(`--${value}`).trim() : value
-  if (!raw) return undefined
-  return normalizeCssColor(raw, probeContext()) ?? raw
+/** Tokens de couleur utilisables dans `mark.color` : ceux de `q-chart` (`chart-N`,
+ *  `primary`…) plus `secondary` / `accent` des tokens dnax — sinon `secondary` partait
+ *  comme une couleur CSS invalide (« secondary »). */
+const MARK_TOKENS: readonly string[] = [...COLOR_TOKENS, ...TOKEN_COLORS]
+
+/**
+ * Couleurs d'un marqueur : `bg` (fond) + `fg` (encre du glyphe / du badge).
+ * - un **token** reste une variable CSS (`var(--primary)`) → le marqueur suit le thème
+ *   clair/sombre sans être reconstruit ;
+ * - une couleur libre est normalisée (`lib/color.ts`) et l'encre vient du contraste ;
+ * - sans `color`, le marqueur prend l'accent du thème (`primary`).
+ */
+const colorsOf = (color?: string): QMapMarkerColors => {
+  const value = typeof color === "string" ? color.trim() : ""
+  if (!value) return { bg: "var(--primary, #1976d2)", fg: "var(--primary-foreground, #fff)" }
+  if (MARK_TOKENS.includes(value)) {
+    return { bg: `var(--${value}, #1976d2)`, fg: `var(--${value}-foreground, #fff)` }
+  }
+  const raw = normalizeCssColor(value, probeContext()) ?? value
+  return { bg: raw, fg: contrastText(raw) }
 }
 
 // ─── Cycle de vie ─────────────────────────────────────────────────────────────
@@ -269,7 +321,7 @@ onMounted(async () => {
   if (!isKnownProvider(props.provider)) {
     console.warn(
       `[q-map] fournisseur \`${props.provider}\` inconnu : repli sur \`maptiler\` ` +
-        '(valeurs : "maptiler", "openstreetmap", "leaflet" — alias "osm", "openstreet")',
+        '(valeurs : "maptiler", "maplibre", "openstreetmap", "leaflet" — alias "osm", "openstreet", "map-libre")',
     )
   }
   if (RASTER_PROVIDERS.includes(provider.value) && props.mapStyle !== "streets") {
@@ -294,7 +346,7 @@ onMounted(async () => {
         scale: props.scale,
         fullscreen: props.fullscreen,
       },
-      color: colorOf,
+      colors: colorsOf,
       pick: (payload) => emit("pick", payload),
       error: noteError,
     })
@@ -351,12 +403,18 @@ onBeforeUnmount(() => {
 // ─── Réactivité ───────────────────────────────────────────────────────────────
 
 // Style (et bascule clair/sombre : la variante `.DARK` est résolue par le moteur)
+// Le raster OpenStreetMap est une carte **claire fixe** : la bascule clair/sombre ne doit
+// pas rappeler `setStyle` (rechargement complet des tuiles, flash sans effet — la variante
+// DARK n'existe que pour les styles MapTiler / MapLibre).
+const raster = computed(() => RASTER_PROVIDERS.includes(provider.value))
+
 watch([styleForProvider, isDark], ([style, dark]) => {
   if (!isReady || style === undefined) return
-  if (style === appliedStyle && dark === appliedDark) return
+  const nextDark = raster.value ? appliedDark : dark
+  if (style === appliedStyle && nextDark === appliedDark) return
   appliedStyle = style
-  appliedDark = dark
-  engine.value?.setStyle(style, dark)
+  appliedDark = nextDark
+  engine.value?.setStyle(style, nextDark)
 })
 
 // Tuiles raster (Leaflet) — `mapOptionsOf` gère déjà le cas d'`openstreetmap`.
@@ -401,10 +459,10 @@ defineExpose({
 
 <template>
   <div class="q-map" :style="frameStyle" v-bind="$attrs">
-    <div ref="el" class="q-map__canvas" role="application" :aria-label="label" />
+    <div ref="el" class="q-map__canvas" role="application" :aria-label="ariaLabel" />
 
     <div v-if="loading || failure" class="q-map__overlay">
-      <p class="q-map__note">{{ failure ?? "Chargement de la carte…" }}</p>
+      <p class="q-map__note">{{ failure ?? t("loading") }}</p>
     </div>
   </div>
 </template>

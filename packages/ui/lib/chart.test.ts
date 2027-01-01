@@ -396,14 +396,14 @@ describe("légende et grille", () => {
     const byDefault = option(marks)
     expect(byDefault.legend).toMatchObject({ top: 0, left: 0 })
     expect(byDefault.legend.show).toBeUndefined()
-    expect(byDefault.grid.top).toBe(14 + 24)
+    expect(byDefault.grid.top).toBe(16 + 24)
     // Une marge plus grande décale la zone de tracé
     const wide = option(marks, { legend: { offset: 40 } })
-    expect(wide.grid.top).toBe(14 + 40)
+    expect(wide.grid.top).toBe(16 + 40)
     // En bas, aligné au centre
     const bottom = option(marks, { legend: { position: "bottom", align: "center", offset: 16 } })
     expect(bottom.legend).toMatchObject({ bottom: 0, left: "center" })
-    expect(bottom.grid.bottom).toBe(8 + 14 + 16)
+    expect(bottom.grid.bottom).toBe(8 + 16 + 16)
     // À gauche / à droite : légende verticale, colonne réservée
     const left = option(marks, { legend: { position: "left", offset: 20 } })
     expect(left.legend).toMatchObject({ orient: "vertical", left: 0, top: "middle" })
@@ -420,8 +420,9 @@ describe("légende et grille", () => {
     const chart = option([{ type: "line", data: rows, x: "month", y: "revenue", stroke: "primary", name: "Revenue" }], {
       title: "Revenue",
     })
-    expect(chart.legend.top).toBe(26)
-    expect(chart.grid.top).toBe(26 + 14 + 24)
+    // titre (24 px) + respiration (12 px) → la légende ne le touche plus
+    expect(chart.legend.top).toBe(24 + 12)
+    expect(chart.grid.top).toBe(24 + 12 + 16 + 24)
   })
 })
 

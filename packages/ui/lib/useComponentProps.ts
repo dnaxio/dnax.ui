@@ -52,7 +52,23 @@ export function useRadius(
   own: MaybeRefOrGetter<RadiusProp | undefined> = undefined,
 ): ComputedRef<RadiusProp | undefined> {
   const defaults = useComponentProps(name)
-  return computed(() => toValue(own) ?? (defaults.value.radius as RadiusProp | undefined))
+  return computed(() => resolveRadius(toValue(own), defaults.value.radius as RadiusProp | undefined))
+}
+
+/**
+ * Résout le radius effectif : la prop explicite (une échelle, ou `true` = forme native)
+ * l'emporte sur le défaut du config.
+ *
+ * ⚠️ `false` = **non renseigné** : Vue caste en `false` toute prop booléenne absente
+ * (`radius?: RadiusProp` inclut `boolean`), donc un `<q-card>` sans `radius` recevait
+ * `props.radius === false` et `componentProps.QCard.radius` / `componentProps.default.radius`
+ * n'étaient **jamais** lus. Pour « carré », c'est l'échelle `none` (0px) — pas `false`.
+ */
+export function resolveRadius(
+  own: RadiusProp | undefined,
+  fallback: RadiusProp | undefined,
+): RadiusProp | undefined {
+  return own === undefined || own === false ? fallback : own
 }
 
 /** Valeur CSS concrète d'une échelle de radius (`undefined` si `true` (forme native) ou absent) */

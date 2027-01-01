@@ -22,14 +22,25 @@ component reports rejections through the `rejected` event and renders an `error`
 ## Example
 
 ::prose-show-case
-<div class="demo-col">
-  <q-file-picker label="Attachments" multiple accept="image/*" hint="Images only"></q-file-picker>
-</div>
+:dnax-demo-file-picker{demo="images"}
 
 #code
 
 ```vue
-<q-file-picker label="Attachments" multiple accept="image/*" hint="Images only" />
+<q-file-picker v-model="files" label="Attachments" multiple accept="image/*" hint="Images only" />
+```
+::
+
+Images are shown as a thumbnail; any other file gets a format marker (`QFileFormat`) with its
+extension (`PDF`, `XLSX`…), colour and glyph, then its name and size.
+
+::prose-show-case
+:dnax-demo-file-picker{demo="documents"}
+
+#code
+
+```vue
+<q-file-picker v-model="documents" label="Documents" multiple hint="Any document" />
 ```
 ::
 

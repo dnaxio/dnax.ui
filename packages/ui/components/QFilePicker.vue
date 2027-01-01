@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // QFilePicker — API Quasar : <q-file-picker v-model="files" multiple label="Pièces jointes" />
 // Sélection de fichiers (input masqué) : aperçu vignette pour les images,
-// icône typée + nom + taille sinon ; validation (type, taille, nombre).
+// pastille de format (`QFileFormat`) + nom + taille sinon ; validation (type, taille, nombre).
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
-import { fileIconKind, formatFileSize, selectFiles } from "../lib/fileList"
-import type { FileIconKind } from "../lib/fileList"
+import { formatFileSize, selectFiles } from "../lib/fileList"
+import QFileFormat from "./QFileFormat.vue"
 
 interface Props {
   /** Fichier(s) sélectionné(s) — File (simple) ou File[] (multiple) */
@@ -102,19 +102,6 @@ const fileKey = (file: File): number => {
   return id
 }
 
-// — Icône par type de fichier (règles partagées avec QSpreadsheet `attachment`) —
-const ICON_BY_KIND: Record<FileIconKind, string> = {
-  image: icons.fileImage,
-  video: icons.fileVideo,
-  audio: icons.fileAudio,
-  archive: icons.fileArchive,
-  spreadsheet: icons.fileSpreadsheet,
-  code: icons.fileCode,
-  file: icons.fileText,
-}
-
-const iconFor = (file: File): string => ICON_BY_KIND[fileIconKind(file)]
-
 const formatSize = formatFileSize
 
 const formatMaxSize = () => {
@@ -201,7 +188,7 @@ const containerClasses = computed(() => cn("q-file-picker", props.disable && "q-
       <div v-for="file in files" :key="fileKey(file)" class="q-file-picker__row">
         <div class="q-file-picker__preview">
           <img v-if="isImage(file)" class="q-file-picker__thumb" :src="previewUrl(file)" :alt="file.name" />
-          <Icon :icon="iconFor(file)" v-else class="q-file-picker__file-icon" />
+          <QFileFormat v-else :name="file.name" size="sm" variant="soft" />
         </div>
         <div class="q-file-picker__info">
           <span class="q-file-picker__name">{{ file.name }}</span>

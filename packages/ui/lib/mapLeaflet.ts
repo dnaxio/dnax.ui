@@ -7,27 +7,31 @@
 //    `setProjection` n'y font rien, c'est `setRaster` qui change la couche de tuiles ;
 //  - ses épingles par défaut sont des **images** (impossible de les recolorer par option)
 //    → les marqueurs sont dessinés en `divIcon` SVG, ce qui permet la prop `color`.
+import { toLeaflet, type QMapLeafletOptions, type QMapMarkSpec } from "./map"
 import {
-  safeCssColor,
-  toLeaflet,
-  type QMapLeafletOptions,
-  type QMapMarkSpec,
-} from "./map"
+  createMarkerElement,
+  markerAnchor,
+  markerHeight,
+  markerPopupOffset,
+  markerSizeOf,
+} from "./mapMarker"
 import type { MapEngine, MapEngineInput } from "./mapEngine"
 
-/** Épingle SVG (couleur du thème) : Leaflet place le `div`, l'ancre est au pied du pin. */
-const pinIcon = (L: any, color: string) =>
-  L.divIcon({
+/** `divIcon` Leaflet autour de l'élément de marqueur (`mapMarker.ts`) : la taille et
+ *  l'ancre suivent la forme — pointe de l'épingle, ou centre d'une pastille. */
+const markerIcon = (L: any, mark: QMapMarkSpec["mark"], input: MapEngineInput) => {
+  const size = markerSizeOf(mark)
+  const height = markerHeight(mark)
+  const bottom = markerAnchor(mark) === "bottom"
+  const content = createMarkerElement(mark, input.colors(mark.color))
+  return L.divIcon({
     className: "q-map__pin",
-    html:
-      '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">' +
-      `<path d="M12 2c-3.9 0-7 3.1-7 7 0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z" fill="${color}" stroke="#fff" stroke-width="1.6"/>` +
-      '<circle cx="12" cy="9" r="2.6" fill="#fff"/>' +
-      "</svg>",
-    iconSize: [26, 26],
-    iconAnchor: [13, 25],
-    popupAnchor: [0, -22],
+    html: content ?? "",
+    iconSize: [size, height],
+    iconAnchor: [size / 2, bottom ? height : height / 2],
+    popupAnchor: [0, 0],
   })
+}
 
 export async function createLeafletEngine(input: MapEngineInput): Promise<MapEngine> {
   // Le paquet n'a pas d'export ESM explicite : on prend le défaut, sinon le module.
@@ -100,10 +104,13 @@ export async function createLeafletEngine(input: MapEngineInput): Promise<MapEng
         }
 
         const marker = L.marker(latlng, {
-          icon: pinIcon(L, safeCssColor(input.color(mark.color)) ?? "#1976d2"),
+          icon: markerIcon(L, mark, input),
           draggable: !!mark.draggable,
         })
-        if (html) marker.bindPopup(html, popupOptions(mark.offset))
+        if (html) {
+          const popupOffset = typeof mark.offset === "number" ? mark.offset : markerPopupOffset(mark)
+          marker.bindPopup(html, popupOptions(popupOffset))
+        }
         marker.addTo(map)
         if (mark.open && html) marker.openPopup()
 

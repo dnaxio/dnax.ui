@@ -1457,15 +1457,27 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
     } else if (m.labelFormat) {
       formatter = (p: any) => formatText(ordinateOfPoint(p), m.labelFormat)
     } else {
-      formatter = "{c}"
+      // ⚠️ `"{c}"` sur une barre horizontale (`value: [valeur, catégorie]`) imprime
+      // « 42,Jan » : on lit la **valeur** du point, comme les autres formateurs.
+      formatter = (p: any) => {
+        const v = ordinateOfPoint(p)
+        return v === null || v === undefined ? "" : String(v)
+      }
     }
     return {
       show: true,
-      position,
+      position: horizontal && m.labelPosition === undefined ? "right" : position,
       formatter,
       color: theme.text,
     }
   }
+
+  /** Coins arrondis d'une barre, du côté de la valeur : en vertical le **haut**, en
+   *  horizontal la **droite** (le côté « libre » de la barre, opposé à l'axe). Une barre
+   *  négative renverse ses coins (le côté libre est alors le bas / la gauche) — surcharge
+   *  par point dans `perPoint`. */
+  const barCorner = horizontal ? [0, 3, 3, 0] : [3, 3, 0, 0]
+  const barCornerNeg = horizontal ? [3, 0, 0, 3] : [0, 0, 3, 3]
 
   const series: Record<string, any>[] = []
   let colorIndex = 0
@@ -1682,7 +1694,10 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
         ? {
             show: true,
             formatter: m.label,
-            position: m.labelPosition ?? "end",
+            // `end` (le défaut ECharts) écrit le libellé **hors** de la zone de tracé — sur
+            // la marge droite (rogné) pour une règle horizontale ; `insideEndTop` le pose
+            // au-dessus du trait, dans le cadre. Vertical : `insideEndTop` aussi (en tête).
+            position: m.labelPosition ?? (vertical ? "end" : "insideEndTop"),
             color: theme.muted,
           }
         : undefined
@@ -1691,7 +1706,9 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
         list.push({
           [vertical ? "xAxis" : "yAxis"]: v,
           lineStyle: { ...lineStyle },
-          ...(labelCfg ? { label: { ...labelCfg } } : {}),
+          // Sans `label` explicite, ECharts écrit quand même la **valeur** au bout du trait
+          // (et elle sort du cadre sur la marge droite) : on la masque.
+          label: labelCfg ? { ...labelCfg } : { show: false },
         })
       }
       continue
@@ -1716,18 +1733,38 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
           return [Math.max(0, Math.min(1, to)), resolve(band.color)] as [number, string]
         })
         .sort((a, b) => a[0] - b[0])
-      const axisColors = bands.length ? bands : ([[1, colorFor(m.fill)]] as [number, string][])
+      // ⚠️ `colorFor()` consomme la palette : une seule résolution pour l'anneau ET la
+      // progression, sinon la même jauge prenait deux couleurs différentes.
+      const gaugeColor = colorFor(m.fill)
+      const axisColors = bands.length ? bands : ([[1, gaugeColor]] as [number, string][])
       if (axisColors[0]![0] !== 0) axisColors.unshift([0, axisColors[0]![1]])
+      // Deux cas de figure :
+      //  - sans `bands` : un seul anneau, la progression le remplit (= l'anneau entier) ;
+      //  - avec `bands` : les plages de performance occupent l'anneau (`axisLine`) et la
+      //    progression ne peut pas les recouvrir (ECharts ne la dessine que par-dessus, ou
+      //    en `overlap: false` sur une largeur minuscule par série). On met donc la
+      //    progression sur un **second anneau concentrique**, plus petit — les deux
+      //    restent lisibles.
+      const outer = m.radius ?? "75%"
+      const inner = typeof outer === "string" && outer.trim().endsWith("%")
+        ? `${Math.max(10, Number.parseFloat(outer) - 10)}%`
+        : typeof outer === "number"
+          ? outer - 10
+          : outer
       series.push({
         type: "gauge",
         name: m.name,
         z: series.length,
         min,
         max,
-        radius: m.radius ?? "75%",
+        radius: outer,
         startAngle: 210,
         endAngle: -30,
-        progress: { show: true, width: 12, itemStyle: { color: colorFor(m.fill) } },
+        progress: {
+          show: bands.length === 0,
+          width: 12,
+          itemStyle: { color: gaugeColor },
+        },
         axisLine: { lineStyle: { width: 12, color: axisColors } },
         axisTick: { show: false },
         splitLine: { show: false },
@@ -1747,6 +1784,29 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
         data: [{ name: String(label), value }],
         ...(typeof m.opacity === "number" ? { itemStyle: { opacity: m.opacity } } : {}),
       })
+      if (bands.length > 0) {
+        // Anneau intérieur : la progression seule (pas de pointeur, pas de libellés)
+        series.push({
+          type: "gauge",
+          name: m.name,
+          z: series.length,
+          min,
+          max,
+          radius: inner,
+          startAngle: 210,
+          endAngle: -30,
+          axisLine: { show: false },
+          progress: { show: true, width: 8, roundCap: true, itemStyle: { color: colorFor(m.fill) } },
+          pointer: { show: false },
+          anchor: { show: false },
+          detail: { show: false },
+          title: { show: false },
+          axisLabel: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          data: [{ value }],
+        })
+      }
       continue
     }
 
@@ -1874,11 +1934,14 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
       const links: any[] = []
       const names: string[] = []
       const seenNode = new Set<string>()
+      /** Nœuds qui ont une sortie (source d'au moins un flux) */
+      const hasOutgoing = new Set<string>()
       for (let i = 0; i < data.length; i++) {
         const source = String(channelValue(m.x ?? "source", data, i) ?? "")
         const target = String(channelValue(m.y ?? "target", data, i) ?? "")
         const value = Number(channelValue(m.value ?? "value", data, i) ?? 0)
         links.push({ source, target, value })
+        if (source) hasOutgoing.add(source)
         for (const name of [source, target]) {
           if (name && !seenNode.has(name)) {
             seenNode.add(name)
@@ -1890,10 +1953,12 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
         type: "sankey",
         name: m.name,
         z: series.length,
-        data: names.map((name) => ({ name })),
+        // Les nœuds **terminaux** (aucune sortie) sont collés au bord droit : leur libellé
+        // par défaut (à droite du nœud) sortait du cadre. On le pose à gauche du nœud.
+        data: names.map((name) => (hasOutgoing.has(name) ? { name } : { name, label: { position: "left" as const } })),
         links,
         left: 8,
-        right: 8,
+        right: 12,
         top: 12,
         bottom: 12,
         emphasis: { focus: "adjacency" },
@@ -1961,19 +2026,37 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
       const positive = resolve(colorValue(m.fill, data, 0) ?? m.fill)
       const negative = resolve(colorValue(m.negativeFill, data, 0) ?? "negative")
       const totalColor = palette[colorIndex++ % palette.length]
-      const items = steps.map((step, i) => {
-        const color = step.totalRow
+      const labels = dataLabelsOf(m)
+      // Barre flottante : ECharts n'accepte pas `value: [min, max]` sur un axe catégorie
+      // (il le lirait comme un point `[abscisse, ordonnée]` → seule la paire dont
+      // l'abscisse tombe sur une catégorie serait dessinée). On empile donc une **base
+      // invisible** et le **delta** visible, comme pour `bar` + `base`.
+      const stackName = `waterfall__base_${series.length}`
+      const catOf = (i: number) => categoryOf(m, i) ?? i
+      const baseFill = resolve(m.baseFill) ?? "transparent"
+      const pairAt = (cat: any, val: number) => (horizontal ? [val, cat] : [cat, val])
+      const colorOf = (step: (typeof steps)[number]) =>
+        step.totalRow
           ? totalColor
           : step.delta < 0
             ? negative
             : typeof positive === "string" && looksLikeColor(positive)
               ? positive
               : palette[0]
-        return {
-          name: String(categoryOf(m, i) ?? i),
-          value: [Math.min(step.base, step.total), Math.max(step.base, step.total)],
-          itemStyle: { color, ...(typeof m.opacity === "number" ? { opacity: m.opacity } : {}) },
-        }
+      series.push({
+        type: "bar",
+        z: series.length,
+        stack: stackName,
+        silent: true,
+        legendHoverLink: false,
+        tooltip: { show: false },
+        emphasis: { disabled: true },
+        barMaxWidth: 42,
+        itemStyle: { color: baseFill },
+        data: steps.map((step, i) => ({
+          value: pairAt(catOf(i), step.totalRow ? 0 : Math.min(step.base, step.total)),
+        })),
+        __base: true,
       })
       const connectors = steps
         .slice(0, -1)
@@ -1982,18 +2065,40 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
           const to = categories[i + 1]
           if (from === undefined || to === undefined) return null
           return [
-            { coord: [from, step.total] },
-            { coord: [to, step.total] },
+            { coord: horizontal ? [step.total, from] : [from, step.total] },
+            { coord: horizontal ? [step.total, to] : [to, step.total] },
           ]
         })
         .filter((pair): pair is { coord: (string | number)[] }[] => pair !== null)
-      const labels = dataLabelsOf(m)
       series.push({
         type: "bar",
         name: m.name,
         z: series.length,
+        stack: stackName,
         barMaxWidth: 42,
-        data: items,
+        // hauteur **positive** (|delta|) au-dessus de la base : un delta négatif empilé
+        // tel quel partirait sous zéro. C'est la couleur qui porte le signe.
+        data: steps.map((step, i) => {
+          const height = Math.abs(step.total - (step.totalRow ? 0 : step.base))
+          // côté « libre » de la barre : le haut si elle monte, le bas si elle descend
+          const down = step.total < (step.totalRow ? 0 : step.base)
+          const corner = horizontal
+            ? down
+              ? [3, 0, 0, 3]
+              : [0, 3, 3, 0]
+            : down
+              ? [0, 0, 3, 3]
+              : [3, 3, 0, 0]
+          return {
+            name: String(catOf(i)),
+            value: pairAt(catOf(i), height),
+            itemStyle: {
+              color: colorOf(step),
+              borderRadius: corner,
+              ...(typeof m.opacity === "number" ? { opacity: m.opacity } : {}),
+            },
+          }
+        }),
         ...(labels
           ? {
               label: {
@@ -2117,6 +2222,13 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
         const item: Record<string, any> = { value: p.value }
         const c = resolve(colorValue(m.fill, data, p.index))
         if (typeof c === "string" && looksLikeColor(c) && c !== fill) item.itemStyle = { color: c }
+        // Barre négative : les coins arrondis passent du côté opposé à l'axe
+        if (m.type === "bar") {
+          const v = horizontal ? p.value[0] : p.value[1]
+          if (typeof v === "number" && v < 0) {
+            item.itemStyle = { ...(item.itemStyle ?? {}), borderRadius: barCornerNeg }
+          }
+        }
         if (m.type === "dot") {
           // Rayon par point → graphique à bulles
           const r = channelValue(m.r, data, p.index)
@@ -2211,7 +2323,7 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
             z: series.length,
             stack: stackName,
             data: tops,
-            itemStyle: { color: baseColor, borderRadius: [3, 3, 0, 0], ...(opacity !== undefined ? { opacity } : {}) },
+            itemStyle: { color: baseColor, borderRadius: barCorner, ...(opacity !== undefined ? { opacity } : {}) },
             barMaxWidth: 42,
             ...(labels ? { label: labels } : {}),
           })
@@ -2220,7 +2332,7 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
             ...common,
             type: "bar",
             data: points.map(perPoint),
-            itemStyle: { color: baseColor, borderRadius: [3, 3, 0, 0], ...(opacity !== undefined ? { opacity } : {}) },
+            itemStyle: { color: baseColor, borderRadius: barCorner, ...(opacity !== undefined ? { opacity } : {}) },
             barMaxWidth: 42,
             ...(labels ? { label: labels } : {}),
           })
@@ -2445,10 +2557,14 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
   const legendGap = typeof legendConfig.offset === "number" ? legendConfig.offset : 24
   const legendAlign = legendConfig.align === "center" ? "center" : legendConfig.align === "end" ? "right" : 0
   /** Hauteur d'une entrée de légende (itemHeight 10 + respiration) */
-  const LEGEND_LINE = 14
+  const LEGEND_LINE = 16
   /** Largeur réservée à une légende verticale (gauche / droite) */
   const LEGEND_COLUMN = 90
-  const legendTop = config.title ? 26 : 0
+  /** Hauteur occupée par le titre (fontSize 13 + le padding interne de 5 px du moteur) */
+  const TITLE_BAND = 24
+  /** Respiration titre → légende (le titre collait à la légende : 3 px d'écart) */
+  const TITLE_GAP = 12
+  const legendTop = config.title ? TITLE_BAND + TITLE_GAP : 0
   const legendTopBand = legendOn && legendPosition === "top" ? legendTop + LEGEND_LINE + legendGap : 0
   /** Place sous le graphique quand une échelle de couleurs est visible (`heatmap`) */
   const scaleBand = visualMaps.some((vm) => vm.show !== false) ? 30 : 0
@@ -2461,6 +2577,8 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
         textStyle: { color: theme.muted },
         itemWidth: 10,
         itemHeight: 10,
+        // écart entre deux entrées (le défaut du moteur — 10 px — collait « Cost » à « Revenue »)
+        itemGap: 16,
         ...(legendPosition === "left"
           ? { orient: "vertical", left: 0, top: "middle" }
           : legendPosition === "right"
@@ -2469,6 +2587,30 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
               ? { bottom: scaleBand, left: legendAlign }
               : { top: legendTop, left: legendAlign }),
       }
+  // Familles **pleine hauteur** (funnel, sankey) : elles n'ont pas de grid, la légende
+  // posait donc son bandeau par-dessus la première part / le premier nœud. On décale
+  // leur zone (`top`/`bottom`/`left`/`right`) de la place réservée à la légende.
+  if (legendOn && !compact) {
+    const topPad = legendPosition === "top" ? legendTop + LEGEND_LINE + legendGap : 0
+    const bottomPad = legendPosition === "bottom" ? LEGEND_LINE + legendGap : 0
+    const leftPad = legendPosition === "left" ? LEGEND_COLUMN + legendGap : 0
+    const rightPad = legendPosition === "right" ? LEGEND_COLUMN + legendGap : 0
+    if (topPad || bottomPad || leftPad || rightPad) {
+      for (const one of series) {
+        if (one.type !== "funnel" && one.type !== "sankey") continue
+        one.top = (typeof one.top === "number" ? one.top : 12) + topPad
+        one.bottom = (typeof one.bottom === "number" ? one.bottom : 12) + bottomPad
+        if (leftPad || rightPad) {
+          // `left`/`right` peuvent être un pourcentage (funnel « 10% ») ou un nombre (sankey)
+          const shift = (v: any, pad: number) =>
+            typeof v === "number" ? v + pad : typeof v === "string" && v.endsWith("%") ? `calc(${v} + ${pad}px)` : v
+          if (leftPad) one.left = shift(one.left ?? 8, leftPad)
+          if (rightPad) one.right = shift(one.right ?? 8, rightPad)
+        }
+      }
+    }
+  }
+
   /** Axe des ordonnées **secondaire** (marques avec `yAxis: 'right'`) */
   const hasRightAxis = series.some((s) => s.yAxisIndex === 1)
   const gridBox = compact
@@ -2569,10 +2711,23 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
   }
   // Orientation horizontale : catégories sur l'axe Y
   const hasBar = series.some((s) => s.type === "bar")
+  /** Une barre négative existe ? — alors l'axe ne doit pas être épinglé à 0
+   *  (sinon la barre sort du cadre : invisible). */
+  const valueIndexOf = (s: any) => (horizontal ? 0 : 1)
+  const hasNegativeBar =
+    hasBar &&
+    series.some(
+      (s) =>
+        s.type === "bar" &&
+        (s.data ?? []).some((d: any) => {
+          const v = Array.isArray(d?.value) ? d.value[valueIndexOf(s)] : d?.value
+          return typeof v === "number" && v < 0
+        }),
+    )
   const xAxisBase = hasHeatmap
     ? categoryAxis(config.x, categories, true, axisType === "time")
     : horizontal
-      ? valueAxis(config.x, hasBar, axisType === "time")
+      ? valueAxis(config.x, hasBar && !hasNegativeBar, axisType === "time")
       : axisType === "category"
         ? categoryAxis(config.x)
         : valueAxis(config.x, false, axisType === "time")
@@ -2582,13 +2737,13 @@ export function chartToECharts(config: QChartConfig): Record<string, any> {
       ? axisType === "category"
         ? categoryAxis(config.y)
         : valueAxis(config.y, false, config.y?.type === "time")
-      : valueAxis(config.y, hasBar, config.y?.type === "time")
+      : valueAxis(config.y, hasBar && !hasNegativeBar, config.y?.type === "time")
   const xAxis = config.x?.label ? { ...xAxisBase, ...axisNameX } : xAxisBase
   const yAxisLeft = config.y?.label ? { ...yAxisBase, ...axisNameY } : yAxisBase
   // Axe **secondaire** : mêmes règles, nom ancré à droite (sinon il sort du cadre)
   const yAxisRight = hasRightAxis
     ? {
-        ...valueAxis(config.yRight, series.some((s) => s.yAxisIndex === 1 && s.type === "bar"), config.yRight?.type === "time"),
+        ...valueAxis(config.yRight, series.some((s) => s.yAxisIndex === 1 && s.type === "bar") && !hasNegativeBar, config.yRight?.type === "time"),
         ...(config.yRight?.label
           ? { nameLocation: "end" as const, nameTextStyle: { ...axisLabel, align: "right" as const } }
           : {}),

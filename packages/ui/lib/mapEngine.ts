@@ -9,6 +9,12 @@
 // provider="leaflet">` ne charge jamais le SDK MapTiler, `provider="maplibre"` ne charge
 // jamais Leaflet, et inversement.
 import type { QMapMarkSpec, QMapPick, QMapProvider } from "./map"
+import {
+  createMarkerElement,
+  markerAnchor,
+  markerPopupOffset,
+  type QMapMarkerColors,
+} from "./mapMarker"
 
 /** Moteur de carte : surface minimale dont `<q-map>` a besoin. */
 export interface MapEngine {
@@ -60,8 +66,8 @@ export interface MapEngineInput {
     scale?: boolean | string
     fullscreen?: boolean | string
   }
-  /** Couleur concrète d'une marque (token du thème → couleur CSS) */
-  color: (value?: string) => string | undefined
+  /** Couleurs concrètes d'un marqueur (token du thème → fond + encre lisible) */
+  colors: (value?: string) => QMapMarkerColors
   /** Une marque a été cliquée */
   pick: (payload: QMapPick) => void
   /** Erreur du moteur — y compris non fatale (tuile manquante…) */
@@ -132,14 +138,24 @@ export function buildMapLibreMarks(
       continue
     }
 
-    // marker
-    const markerOptions: Record<string, any> = {}
-    const color = input.color(mark.color)
-    if (color) markerOptions.color = color
+    // marker — élément stylé (`mapMarker.ts`) : épingle / pastille / carré / avatar, avec
+    // icône Iconify, image ou badge. L'ancre suit la forme (pointe de l'épingle, centre d'une
+    // pastille) et la bulle se pose au-dessus du marqueur entier.
+    const markerOptions: Record<string, any> = { anchor: markerAnchor(mark) }
+    const element = createMarkerElement(mark, input.colors(mark.color))
+    if (element) markerOptions.element = element
     if (mark.draggable) markerOptions.draggable = true
 
     const marker = new api.Marker(markerOptions).setLngLat(position)
-    if (html) marker.setPopup(new api.Popup({ offset, className: "q-map__popup" }).setHTML(html))
+    if (html) {
+      // Décalage **vertical** [x, y] (et non un rayon numérique) : MapLibre choisit son
+      // ancrage selon la place disponible ; avec un nombre, la bulle partait sur le côté
+      // (anchor-left/right) au lieu de rester au-dessus du marqueur.
+      const clearance = typeof mark.offset === "number" ? mark.offset : markerPopupOffset(mark)
+      marker.setPopup(
+        new api.Popup({ offset: [0, -clearance], className: "q-map__popup" }).setHTML(html),
+      )
+    }
     marker.addTo(map)
 
     const node = marker.getElement() as HTMLElement | undefined

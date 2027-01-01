@@ -20,6 +20,8 @@ navLinks:
     href: /docs/getting-started/installation
   - label: Components
     href: /docs/components/btn
+  - label: Charts
+    href: /docs/charts
   - label: Plugins
     href: /docs/plugins/dialog
 primaryCta:
@@ -30,12 +32,32 @@ secondaryCta:
   label: Browse components
   href: /docs/components/btn
   icon: lucide:component
-iframe:
-  src: /docs/components/btn
-  class: border rounded-lg h-[580px] md:h-[700px]
-  iframeClass: "rounded-lg"
 headline: A Quasar-style API for Vue 3
 description: "Dnax UI is a Vue 3 design system — `<q-btn flat dense no-caps>` implemented with shadcn-vue techniques: `cva`, `cn()`, Reka UI primitives, CSS-token theming and Iconify icons."
 siteName: Dnax UI
 ---
+::
+
+::landing-iso
+::
+
+::landing-stats
+::
+
+::landing-showcase
+::
+
+::landing-features
+::
+
+::landing-families
+::
+
+::landing-plugins
+::
+
+::landing-quickstart
+::
+
+::landing-footer
 ::

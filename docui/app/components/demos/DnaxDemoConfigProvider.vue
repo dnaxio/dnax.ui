@@ -103,6 +103,7 @@ const fieldBgPresets = [
         <q-input label="Field" outlined dense placeholder="Type here…" />
         <q-checkbox v-model="agree" label="Checkbox" />
         <q-chip icon="lucide:zap" label="Chip" color="secondary" outline removable />
+        <q-file-format name="rapport.pdf" />
       </div>
     </q-config-provider>
   </div>

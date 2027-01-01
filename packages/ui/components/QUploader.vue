@@ -2,7 +2,7 @@
 // QUploader — zone d'upload de fichiers façon Vant Uploader, design dnax :
 // <q-uploader v-model="files" max-count="5" max-size="2097152" accept="image/*" />
 // v-model = tableau d'UploaderFile ({ file, url, name, size, status, message }).
-// Grille de tuiles d'aperçu (images via object URL, autres via icône fichier),
+// Grille de tuiles d'aperçu (images via object URL, autres via pastille de format QFileFormat),
 // clic sur une image → preview plein écran (QImagePreview), bouton × pour supprimer.
 // Props : accept, multiple, max-count, max-size, deletable, preview-full-image,
 // disabled, readonly, label, before-read. Events : oversize, delete, click-preview.
@@ -11,6 +11,7 @@ import { Icon } from "@iconify/vue"
 import { icons } from "../lib/icons"
 import { cn } from "../lib/utils"
 import QImagePreview from "./QImagePreview.vue"
+import QFileFormat from "./QFileFormat.vue"
 
 /** Un fichier de la liste : fichier réel + métadonnées d'affichage */
 export interface UploaderFile {
@@ -205,7 +206,7 @@ const formatSize = (bytes?: number): string => {
             <img class="q-uploader__img" :src="item.url" :alt="item.name ?? `File ${i + 1}`" />
           </button>
           <div v-else class="q-uploader__file">
-            <Icon :icon="icons.file" class="q-uploader__file-icon" aria-hidden="true" />
+            <QFileFormat :name="item.name" size="sm" variant="soft" />
             <span class="q-uploader__file-name">{{ item.name ?? `File ${i + 1}` }}</span>
           </div>
         </template>
@@ -361,10 +362,6 @@ const formatSize = (bytes?: number): string => {
   height: 100%;
   padding: 8px;
   color: var(--foreground);
-}
-.q-uploader__file-icon {
-  font-size: 26px;
-  color: var(--primary);
 }
 .q-uploader__file-name {
   max-width: 100%;

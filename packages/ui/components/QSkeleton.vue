@@ -16,6 +16,7 @@ type SkeletonType =
   | "QList"
   | "QToolbar"
   | "QToggle"
+  | "QSwitch"
   | "QCheckbox"
   | "QRadio"
   | "QSlider"

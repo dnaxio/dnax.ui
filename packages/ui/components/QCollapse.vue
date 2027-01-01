@@ -36,6 +36,10 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  // ⚠️ `undefined` OBLIGATOIRE : sans default, Vue caste `modelValue` en `false` quand
+  // il est absent → `props.modelValue ?? internalOpen` toujours `false`, un collapse non
+  // contrôlé (`default-opened`) ne s'ouvrait jamais.
+  modelValue: undefined,
   defaultOpened: false,
   guide: false,
   dense: false,

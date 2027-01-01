@@ -121,8 +121,13 @@ icon-only buttons.
 ```
 ::
 
-`size` accepts the tokens `sm`, `md`, `lg`, `xl` or any CSS length (`"2.25rem"`).
-Combine with `dense` for a compact form factor.
+`size` accepts the tokens `sm` (30 px), `md` (36 px — default), `lg` (48 px), `xl` (56 px)
+or any CSS length (`"2.25rem"`). Combine with `dense` for a compact form factor.
+
+The default height is the **control height** shared with the fields (`--q-control-h`):
+`md` = 36 px and `dense` = 30 px, exactly like `<q-input>`, `<q-select>`,
+`<q-autocomplete>`… so a button and a field sit level in a filter bar. All the field family
+follows the same two tokens (`--q-control-h`, `--q-control-h-dense`).
 
 ## States
 

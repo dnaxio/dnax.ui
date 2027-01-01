@@ -154,6 +154,24 @@ start** (measured), so it never overlaps the icon.
 `label-placement="inside"` (on its own it changes nothing). Handy when a row of fields must keep
 the same height.
 
+A `label-placement="inside"` field is **the same height** as every other field (`--q-control-h`,
+36 px; `--q-control-h-dense`, 30 px): the floating label sits on the border (`outlined`) or in
+the top of the fill (`filled`, where it steals 12 px from the content) — it never adds height.
+
+Every field (`q-input`, `q-input-textarea`, `q-select`, `q-autocomplete`, `q-date-picker`,
+`q-country-picker`, `q-input-tag`, `q-input-currency`, `q-input-password`, `q-input-chat`,
+`q-input-otp`) shares **one** height: `--q-control-h` (36 px) and `--q-control-h-dense`
+(30 px) — the same as `<q-btn>` `md` / `dense`. A filter bar mixing fields and buttons is
+level, and each field's `dense` variant lands on 30 px too. Override the two tokens to
+rescale the whole family at once:
+
+```css
+:root {
+  --q-control-h: 40px;
+  --q-control-h-dense: 32px;
+}
+```
+
 ::prose-show-case
 :dnax-demo-input{demo="labelInside"}
 

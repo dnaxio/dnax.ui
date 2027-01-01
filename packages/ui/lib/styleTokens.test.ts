@@ -116,6 +116,18 @@ describe("classes de style (composant ↔ CSS)", () => {
     ["components/internal/QTimeRow.vue", "q-datetime-picker__select", ".q-datetime-picker__select"],
     ["components/internal/QTimeRow.vue", "q-datetime-picker__time", ".q-datetime-picker__time"],
     ["components/QDateTimePicker.vue", "q-datetime-picker__done", ".q-datetime-picker__done"],
+    ["components/QSwitch.vue", "q-switch__track", ".q-switch__track"],
+    ["components/QSwitch.vue", "q-switch__thumb", ".q-switch__thumb"],
+    ["components/QSwitch.vue", "q-switch__label", ".q-switch__label"],
+    ["components/QSwitch.vue", "q-switch--on", ".q-switch--on .q-switch__track"],
+    ["components/QSwitch.vue", "q-switch--keep-color", ".q-switch--keep-color .q-switch__track"],
+    ["components/QSwitch.vue", "q-switch--dense", ".q-switch--dense .q-switch__label"],
+    ["components/QFileFormat.vue", "q-file-format__sheet", ".q-file-format__sheet"],
+    ["components/QFileFormat.vue", "q-file-format__fold", ".q-file-format__fold"],
+    ["components/QFileFormat.vue", "q-file-format__glyph", ".q-file-format__glyph"],
+    ["components/QFileFormat.vue", "q-file-format__label", ".q-file-format__label"],
+    ["components/QFileFormat.vue", "q-file-format--soft", ".q-file-format--soft"],
+    ["components/QFileFormat.vue", "q-file-format--neutral", ".q-file-format--neutral"],
   ]
 
   for (const [file, className, selector] of CONTRACTS) {
@@ -494,5 +506,334 @@ describe("QNotify : thèmes (system | highlight | pastel | material | dark | sla
     expect(highlight).toBeDefined()
     expect(highlight!).toContain("--q-notify-badge-bg: var(--q-notify-accent)")
     expect(highlight!).toContain("border-left-color: var(--q-notify-accent)")
+  })
+})
+
+describe("QSwitch : interrupteur binaire", () => {
+  const vue = () => Bun.file(new URL("../components/QSwitch.vue", import.meta.url)).text()
+
+  it("le CSS lit les variables posées par le composant, avec les fallbacks de `md`", () => {
+    const root = blockAfter(css, "\n.q-switch {")
+    expect(root).toBeDefined()
+    for (const token of [
+      "--q-switch-w: 38px;",
+      "--q-switch-h: 22px;",
+      "--q-switch-pad: 2px;",
+      "--q-switch-thumb:",
+      "--q-switch-travel:",
+      "--q-switch-color: var(--primary);",
+      "--q-switch-off-bg:",
+    ]) {
+      expect({ token, inRoot: root!.includes(token) }).toEqual({ token, inRoot: true })
+    }
+  })
+
+  it("l'état allumé prend la couleur de la prop, l'éteint une variable à part", () => {
+    const track = blockAfter(css, ".q-switch__track {")
+    expect(track).toBeDefined()
+    expect(track!).toContain("background-color: var(--q-switch-off-bg);")
+    const on = blockAfter(css, ".q-switch--on .q-switch__track {")
+    expect(on).toBeDefined()
+    expect(on!).toContain("background-color: var(--q-switch-color);")
+    // le pouce glisse de la course posée par le composant
+    const thumbOn = blockAfter(css, ".q-switch--on .q-switch__thumb {")
+    expect(thumbOn).toBeDefined()
+    expect(thumbOn!).toContain("transform: translateX(var(--q-switch-travel));")
+    expect(thumbOn!).toContain("background-color: var(--q-switch-fg);")
+    expect(thumbOn!).toContain("color: var(--q-switch-color);")
+    // le pouce allumé ne peut pas rester blanc : en thème sombre `--primary` est clair
+    const root = blockAfter(css, "\n.q-switch {")
+    expect(root!).toContain("--q-switch-fg: var(--primary-foreground")
+  })
+
+  it("le mode sombre ne touche que la piste éteinte (l'état allumé reste intact)", () => {
+    const dark = blockAfter(css, ".q-switch--dark {")
+    expect(dark).toBeDefined()
+    expect(dark!).toContain("--q-switch-off-bg: rgb(255 255 255 / 0.28);")
+    expect(dark!).not.toContain("background-color")
+    const themeDark = blockAfter(css, ".dark .q-switch {")
+    expect(themeDark).toBeDefined()
+    expect(themeDark!).toContain("--q-switch-off-bg: rgb(255 255 255 / 0.28);")
+  })
+
+  it("le focus clavier est visible et les transitions respectent reduced-motion", () => {
+    const focus = blockAfter(css, ".q-switch:focus-visible .q-switch__track {")
+    expect(focus).toBeDefined()
+    expect(focus!).toContain("outline: 2px solid var(--q-switch-color);")
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.q-switch__track,\s*\.q-switch__thumb \{\s*transition: none;/,
+    )
+  })
+
+  it("le composant pose les variables, le rôle switch et l'état ARIA", async () => {
+    const src = await vue()
+    expect(src).toContain('role="switch"')
+    expect(src).toContain(':aria-checked="isOn ? \'true\' : \'false\'"')
+    expect(src).toContain('"--q-switch-w": `${m.width}px`')
+    expect(src).toContain('"--q-switch-thumb": `${m.thumb}px`')
+    expect(src).toContain('"--q-switch-travel": `${m.travel}px`')
+    expect(src).toContain('"--q-switch-color": colorValue(props.color)')
+    expect(src).toContain('"--q-switch-fg": foregroundFor(props.color)')
+    expect(src).toContain("switchMetrics(props.size, props.dense)")
+  })
+
+  it("l'API suit QCheckbox : true-value / false-value, disable, readonly, dense", async () => {
+    const src = await vue()
+    for (const prop of ["trueValue", "falseValue", "color", "keepColor", "dense", "dark", "disable", "readonly", "label", "leftLabel", "checkedIcon", "uncheckedIcon", "size"]) {
+      expect({ prop, declared: src.includes(prop) }).toEqual({ prop, declared: true })
+    }
+    expect(src).toContain("trueValue ?? true")
+    expect(src).toContain("falseValue ?? false")
+    expect(src).toContain("const isDisabled = computed(() => props.disable || props.readonly)")
+  })
+
+  it("est exporté par le barrel et typé dans QSkeleton", async () => {
+    const index = await Bun.file(new URL("../index.ts", import.meta.url)).text()
+    expect(index).toContain('export { default as QSwitch } from "./components/QSwitch.vue"')
+    const skeleton = await Bun.file(new URL("../components/QSkeleton.vue", import.meta.url)).text()
+    expect(skeleton).toContain('| "QSwitch"')
+    expect(css).toContain(".q-skeleton--QSwitch")
+  })
+})
+
+describe("QFileFormat : marqueur de type de fichier", () => {
+  const vue = () => Bun.file(new URL("../components/QFileFormat.vue", import.meta.url)).text()
+
+  it("la page lit les variables du format (fond, trait, encre, pli)", () => {
+    const root = blockAfter(css, "\n.q-file-format {")
+    expect(root).toBeDefined()
+    for (const token of [
+      "--qff-size: 40px;",
+      "--qff-accent",
+      "--qff-tone: var(--qff-accent",
+      "--qff-page: var(--qff-tone)",
+      "--qff-stroke: var(--qff-tone)",
+      "--qff-ink: var(--qff-tone-fg)",
+      "--qff-fold:",
+    ]) {
+      expect({ token, inRoot: root!.includes(token) }).toEqual({ token, inRoot: true })
+    }
+  })
+
+  it("chaque variante redéfinit la page sans couleur en dur", () => {
+    const soft = blockAfter(css, "\n.q-file-format--soft {")
+    expect(soft).toBeDefined()
+    expect(soft!).toContain("--qff-page: color-mix(in srgb, var(--qff-tone) 14%, transparent)")
+    expect(soft!).toContain("--qff-ink: var(--qff-tone)")
+    const outline = blockAfter(css, "\n.q-file-format--outline {")
+    expect(outline).toBeDefined()
+    expect(outline!).toContain("--qff-page: transparent")
+    const neutral = blockAfter(css, "\n.q-file-format--neutral {")
+    expect(neutral).toBeDefined()
+    expect(neutral!).toContain("--qff-tone: var(--muted-foreground")
+  })
+
+  it("le composant pose les variables, le rôle img et l'aria-label, sans être focusable", async () => {
+    const src = await vue()
+    expect(src).toContain('"--qff-size": sizeValue.value')
+    expect(src).toContain('"--qff-accent": tone.value')
+    expect(src).toContain('"--qff-accent-fg": toneFg.value')
+    expect(src).toContain('role="img"')
+    expect(src).toContain(':aria-label="ariaLabel"')
+    expect(src).toContain("`${text.value} file`")
+    // pas de tabindex : marqueur passif
+    expect(src).not.toContain("tabindex")
+  })
+
+  it("les helpers sont exportés par le barrel et consommés par les listes de fichiers", async () => {
+    const index = await Bun.file(new URL("../index.ts", import.meta.url)).text()
+    expect(index).toContain('export { default as QFileFormat } from "./components/QFileFormat.vue"')
+    expect(index).toContain("fileFormatLabel")
+    expect(index).toContain("FILE_FORMAT_COLORS")
+    for (const file of [
+      "../components/QFilePicker.vue",
+      "../components/QUploader.vue",
+      "../components/QSpreadsheet.vue",
+    ]) {
+      const vue = await Bun.file(new URL(file, import.meta.url)).text()
+      expect({ file, uses: vue.includes("QFileFormat") }).toEqual({ file, uses: true })
+    }
+  })
+})
+
+describe("QFileFormat : le radius de q-config-provider s'applique à la page", () => {
+  const vue = () => Bun.file(new URL("../components/QFileFormat.vue", import.meta.url)).text()
+
+  it("le composant lit le radius de q-config-provider via useRadius(\"QFileFormat\")", async () => {
+    const src = await vue()
+    expect(src).toContain('useRadius("QFileFormat", () => props.radius)')
+    // la prop `radius` existe (échelle ou booléen, comme les autres composants)
+    expect(src).toContain("radius?: RadiusProp")
+    // `true` = md (forme native inexistante ici)
+    expect(src).toContain('effectiveRadius.value === true ? "md" : effectiveRadius.value')
+    // le rayon passe par `radiusValue` (px de l'échelle) puis les unités du viewBox
+    expect(src).toContain("radiusValue(scale)")
+    expect(src).toContain("fileFormatCornerUnits(sizeValue.value, Number.parseFloat(px))")
+    // le chemin du SVG est calculé, plus figé dans le template
+    expect(src).toContain('<path class="q-file-format__sheet" :d="pagePath" />')
+    expect(src).not.toContain("M6 4a2 2 0 0 1 2-2h20l10 10v32")
+  })
+})
+
+describe("QMap — les marqueurs stylés (lib/mapMarker.ts) sont bien stylés par le CSS", () => {
+  const marker = () => Bun.file(new URL("./mapMarker.ts", import.meta.url)).text()
+
+  it("chaque classe émise par `markerMarkup` a sa règle dans main.css", async () => {
+    const classes = [
+      "q-map__marker",
+      "q-map__marker-inner",
+      "q-map__marker-shape",
+      "q-map__marker-pin",
+      "q-map__marker-head",
+      "q-map__marker-icon",
+      "q-map__marker-img",
+      "q-map__marker-badge",
+      "q-map__marker-pulse",
+    ]
+    const src = await marker()
+    for (const cls of classes) {
+      expect({ cls, inMarkup: src.includes(cls) }).toEqual({ cls, inMarkup: true })
+      expect({ cls, inCss: css.includes(`.${cls}`) }).toEqual({ cls, inCss: true })
+    }
+  })
+
+  it("les quatre formes ont leur règle CSS", () => {
+    for (const shape of ["pin", "dot", "square", "avatar"]) {
+      expect({ shape, rule: css.includes(`.q-map__marker--${shape}`) }).toEqual({
+        shape,
+        rule: true,
+      })
+    }
+  })
+
+  it("la racine du marqueur ne porte Ni position Ni transform (MapLibre y pose son transform)", () => {
+    const root = blockAfter(css, "\n.q-map__marker {")
+    expect(root).toBeDefined()
+    expect(root!).not.toContain("position:")
+    expect(root!).not.toContain("transform:")
+    expect(root!).toContain("--q-map-marker-size")
+    expect(root!).toContain("--q-map-marker-bg")
+    expect(root!).toContain("--q-map-marker-fg")
+  })
+
+  it("l'épingle a le bon ratio et une ombre qui suit la forme", () => {
+    const pin = blockAfter(css, "\n.q-map__marker--pin {")
+    expect(pin).toBeDefined()
+    expect(pin!).toContain("calc(var(--q-map-marker-size) * 1.3125)")
+    const shape = blockAfter(css, "\n.q-map__marker-shape {")
+    expect(shape!).toContain("drop-shadow")
+  })
+
+  it("le halo pulsant respecte prefers-reduced-motion", () => {
+    expect(css).toContain("@keyframes q-map-marker-pulse")
+    expect(css).toContain("prefers-reduced-motion")
+  })
+})
+
+describe("QMap — le moteur consomme les nouveaux marqueurs", () => {
+  it("MapLibre et Leaflet passent par `createMarkerElement` et l'ancre suit la forme", async () => {
+    const engine = await Bun.file(new URL("./mapEngine.ts", import.meta.url)).text()
+    const leaflet = await Bun.file(new URL("./mapLeaflet.ts", import.meta.url)).text()
+    expect(engine).toContain("createMarkerElement(mark, input.colors(mark.color))")
+    expect(engine).toContain("anchor: markerAnchor(mark)")
+    expect(leaflet).toContain("createMarkerElement(mark, input.colors(mark.color))")
+    // plus d'ancienne épingle monochrome
+    expect(leaflet).not.toContain("pinIcon")
+    expect(engine).not.toContain("input.color(")
+  })
+
+  it("QMap résout fond + encre (token → variable CSS qui suit le thème)", async () => {
+    const map = await Bun.file(new URL("../components/QMap.vue", import.meta.url)).text()
+    expect(map).toContain("colors: colorsOf")
+    expect(map).toContain("var(--${value}-foreground, #fff)")
+    expect(map).toContain("contrastText(raw)")
+  })
+})
+
+describe("QMap — marqueur sans contenu : un point par défaut", () => {
+  it("la tête vide reçoit un point plein (classe `.q-map__marker-head:empty::after`)", () => {
+    expect(css).toContain(".q-map__marker-head:empty::after")
+    expect(css).toContain("background: var(--q-map-marker-fg)")
+  })
+})
+
+describe("QMap — la silhouette de l'épingle reste SOUS la tête (piège Leaflet)", () => {
+  it("Leaflet met z-index 200 sur les svg → nos règles l'écrasent explicitement", () => {
+    expect(css).toContain(".q-map .q-map__marker-shape {")
+    expect(css).toContain(".q-map .q-map__marker-head {")
+    const shape = blockAfter(css, "\n.q-map .q-map__marker-shape {")
+    const head = blockAfter(css, "\n.q-map .q-map__marker-head {")
+    expect(shape).toContain("z-index: 0")
+    expect(head).toContain("z-index: 1")
+  })
+})
+
+describe("échelle de hauteur des contrôles (--q-control-h) — bouton = champ", () => {
+  it("les deux tokens existent dans :root", () => {
+    const root = blockAfter(css, "\n:root {", css.indexOf("===== Tokens globaux ====="))
+    expect(root).toBeDefined()
+    expect(root!).toContain("--q-control-h: 36px;")
+    expect(root!).toContain("--q-control-h-dense: 30px;")
+  })
+
+  it("le bouton par défaut (md) et le contrôle de champ lisent la MÊME variable", () => {
+    const btn = blockAfter(css, "\n.q-btn {")
+    const md = blockAfter(css, "\n.q-btn--md {")
+    const denseBtn = blockAfter(css, "\n.q-btn--dense {")
+    const control = blockAfter(css, "\n.q-field__control {")
+    const denseControl = blockAfter(css, "\n.q-field--dense .q-field__control {")
+    expect(btn!).toContain("--q-btn-h: var(--q-control-h);")
+    expect(md!).toContain("--q-btn-h: var(--q-control-h);")
+    expect(denseBtn!).toContain("--q-btn-h: var(--q-control-h-dense);")
+    expect(control!).toContain("min-height: var(--q-control-h);")
+    expect(denseControl!).toContain("min-height: var(--q-control-h-dense);")
+  })
+
+  it("plus aucune hauteur de contrôle en dur (40 px / 38 px / 32 px)", () => {
+    const control = blockAfter(css, "\n.q-field__control {")
+    expect(control!).not.toContain("min-height: 40px")
+    const native = blockAfter(css, "\n.q-input .q-field__native {")
+    // le natif lit la hauteur de contenu du contrôle (34 px par défaut)
+    expect(native!).toContain("height: var(--q-field-content-h);")
+    expect(native!).not.toContain("height: 38px")
+    const controlBlock = blockAfter(css, "\n.q-field__control {")
+    expect(controlBlock!).toContain("--q-field-content-h: calc(var(--q-control-h) - 2px);")
+    const dense = blockAfter(css, "\n.q-field--dense .q-field__control {")
+    expect(dense!).not.toContain("min-height: 32px")
+  })
+
+  it("les champs composites (label-inside, textarea, tag, chat, otp) suivent les tokens", () => {
+    // label-inside : plus de surbaute — le label flotte sur la bordure ou dans le haut du fond
+    expect(blockAfter(css, "\n.q-field--label-inside .q-field__control {")).toContain(
+      "min-height: var(--q-control-h);",
+    )
+    expect(blockAfter(css, "\n.q-field--label-inside.q-field--dense .q-field__control {")).toContain(
+      "min-height: var(--q-control-h-dense);",
+    )
+    // filled : le haut du fond porte le label → le contenu se raccourcit
+    expect(blockAfter(css, "\n.q-field--label-inside.q-field--filled .q-field__control {")).toContain(
+      "--q-field-content-h: calc(var(--q-control-h) - 14px);",
+    )
+    expect(blockAfter(css, "\n.q-input-textarea .q-field__control {")).toContain("padding: 7px 12px;")
+    expect(blockAfter(css, "\n.q-input-tag__control {")).toContain("padding-top: 4px;")
+    expect(blockAfter(css, "\n.q-field--dense.q-input-tag .q-input-tag__control {")).toContain(
+      "padding-top: 2px;",
+    )
+    const otp = blockAfter(css, "\n.q-input-otp__box {")
+    expect(otp!).toContain("height: var(--q-control-h);")
+    expect(otp!).toContain("width: var(--q-control-h);")
+    const chat = Bun.file(new URL("../components/QInputChat.vue", import.meta.url)).text()
+    return chat.then((src) => {
+      expect(src).toContain("--q-input-chat-field-height: calc(var(--q-control-h) - 2px);")
+      expect(src).toContain("--q-input-chat-field-height: calc(var(--q-control-h-dense) - 2px);")
+    })
+  })
+})
+
+describe("QMap / champs : le texte du contrôle ne suit pas le line-height de la page", () => {
+  it("`.q-field__control` fixe son line-height (un thème à 1,75 débordait la zone de contenu)", () => {
+    const control = blockAfter(css, "\n.q-field__control {")
+    expect(control).toBeDefined()
+    expect(control!).toContain("line-height: 1.25;")
   })
 })

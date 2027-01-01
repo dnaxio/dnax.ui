@@ -119,6 +119,9 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  // ⚠️ `flip` est documenté « défaut true » : sans default, Vue le caste en `false`
+  // (`props.flip !== false` était toujours faux) → la bascule automatique ne s'activait jamais.
+  flip: true,
   actions: () => [],
   noCaret: false,
   dropdownIcon: "lucide:chevron-down",

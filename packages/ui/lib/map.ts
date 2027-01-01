@@ -76,9 +76,11 @@ export const DEFAULT_ZOOM = 1.5
 /** Hauteur du cadre quand `height` n'est pas fourni (px) */
 export const DEFAULT_MAP_HEIGHT = 320
 
-/** Styles nommés acceptés par la prop `style` → clés de `MapStyle` du SDK (« reference
- *  styles » du README MapTiler). Toute autre valeur est passée telle quelle au SDK :
- *  ID de style (`"outdoor-v2"`) ou URL (`"https://api.maptiler.com/maps/<id>/style.json"`). */
+/** Styles nommés acceptés par la prop `map-style` → clés de `MapStyle` du SDK v4
+ *  (« reference styles »). Toute autre valeur est passée telle quelle au SDK : ID de style
+ *  (`"outdoor-v2"`) ou URL (`"https://api.maptiler.com/maps/<id>/style.json"`).
+ *  `stage` n'existe plus dans le SDK v4 (absent de `MapStyle`) — il a été retiré : il
+ *  partait en ID inconnu et la carte ne chargeait pas. */
 export const MAP_STYLE_KEYS = [
   "streets",
   "satellite",
@@ -95,7 +97,6 @@ export const MAP_STYLE_KEYS = [
   "landscape",
   "aquarelle",
   "backdrop",
-  "stage",
   "openstreetmap",
 ] as const
 
@@ -114,6 +115,14 @@ export const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 
 /** Attribution par défaut des tuiles OpenStreetMap (obligatoire à l'affichage). */
 export const OSM_ATTRIBUTION = "© OpenStreetMap contributors"
+
+/** Gabarit de tuiles ou attribution : une chaîne vide (ou blanche) vaut « absente » → le
+ *  défaut OSM. ⚠️ Ne pas écrire `input.tiles ?? OSM_TILES` : `<q-map>` passe la prop vide
+ *  (`""`), et `"" ?? …` vaut `""` → style raster avec `tiles: [""]` (aucune tuile chargée). */
+const tileSource = (value: unknown, fallback: string): string => {
+  const text = typeof value === "string" ? value.trim() : ""
+  return text || fallback
+}
 
 /** Style raster (MapLibre / SDK MapTiler) d'une source de tuiles XYZ. */
 export function osmStyle(tiles: string = OSM_TILES, attribution: string = OSM_ATTRIBUTION) {
@@ -201,6 +210,14 @@ export function mapHeight(value: unknown): string {
 
 export type QMapMarkType = "marker" | "popup"
 
+/** Forme d'un marqueur : épingle (défaut), pastille ronde, carré arrondi, ou avatar. */
+export type QMapMarkShape = "pin" | "dot" | "square" | "avatar"
+
+export const QMAP_MARK_SHAPES: readonly QMapMarkShape[] = ["pin", "dot", "square", "avatar"]
+
+export const isMapMarkShape = (value: unknown): value is QMapMarkShape =>
+  value === "pin" || value === "dot" || value === "square" || value === "avatar"
+
 /** Une marque est un **objet littéral plat** (comme les marks de `<q-chart>`) :
  *  `marker` = épingle (+ bulle optionnelle), `popup` = bulle seule. */
 export interface QMapMark {
@@ -224,6 +241,26 @@ export interface QMapMark {
   offset?: number
   /** Épingle déplaçable à la souris */
   draggable?: boolean
+  /**
+   * **Icône** du marqueur : un nom Iconify (`lucide:store`, `mdi:home`, ou juste `store` —
+   * préfixe `lucide:` par défaut), ou directement une **URL d'image**
+   * (`"/logo.svg"`, `"https://…/photo.jpg"`, `data:`) — qui équivaut à `image`.
+   * Dessinée dans la tête de l'épingle (ou au centre des autres formes), en couleur `fg`.
+   */
+  icon?: string
+  /** **Image** du marqueur : URL (`https://…`, `blob:`), chemin local (`"/logo.svg"`,
+   * `./img/x.png`) ou `data:image/…` — un asset importé (`import logo from './logo.svg'`)
+   * passe tel quel. Prioritaire sur `icon`. */
+  image?: string
+  /** Forme du marqueur : `pin` (défaut), `dot` (pastille), `square` (carré arrondi),
+   *  `avatar` (image ronde à anneau blanc). */
+  shape?: QMapMarkShape
+  /** Taille du marqueur en px (largeur, défaut 36 ; bornée 16–96) */
+  size?: number
+  /** Texte court affiché dans la tête quand il n'y a ni image ni icône (`"3"`, `"A"`) */
+  badge?: string | number
+  /** Halo pulsant autour du marqueur (marqueur « actif ») */
+  pulse?: boolean
 }
 
 /** Charge utile de `@pick` : la marque cliquée et sa position. */
@@ -294,6 +331,8 @@ export interface QMapOptionsInput {
   attribution?: string
   center?: unknown
   zoom?: unknown
+  /** Mode sombre — choisit la variante sombre d'un style gratuit (`maplibreStyle`) */
+  dark?: boolean
   /** Contrôles du SDK : `true` (position par défaut), `false`, ou un coin
    *  (`top-left`, `top-right`, `bottom-left`, `bottom-right`) */
   navigation?: boolean | string
@@ -322,7 +361,10 @@ export function mapOptionsOf(input: QMapOptionsInput = {}): Record<string, any> 
     zoom: parseZoom(input.zoom) ?? DEFAULT_ZOOM,
     style:
       provider === "openstreetmap"
-        ? osmStyle(input.tiles ?? OSM_TILES, input.attribution ?? OSM_ATTRIBUTION)
+        ? osmStyle(
+            tileSource(input.tiles, OSM_TILES),
+            tileSource(input.attribution, OSM_ATTRIBUTION),
+          )
         : input.style,
   }
 
@@ -379,6 +421,54 @@ export function leafletOptionsOf(input: QMapOptionsInput = {}): QMapLeafletOptio
 /** Style de démonstration MapLibre (monde entier, aucune clé) — défaut du fournisseur. */
 export const MAPLIBRE_DEMO_STYLE = "https://demotiles.maplibre.org/style.json"
 
+/** Styles vectoriels **gratuits, sans clé ni compte** — utilisables avec
+ *  `provider="maplibre"` par leur nom court (`map-style="positron"`) ou par leur URL.
+ *  Chaque style porte ses propres sources et son attribution : rien à déclarer. */
+export const MAPLIBRE_FREE_STYLES = {
+  // OpenFreeMap — aucune inscription, aucune limite de requêtes (OpenStreetMap vectoriel)
+  liberty: { light: "https://tiles.openfreemap.org/styles/liberty" },
+  bright: { light: "https://tiles.openfreemap.org/styles/bright" },
+  positron: { light: "https://tiles.openfreemap.org/styles/positron" },
+  // CARTO Basemaps — gratuits avec attribution (@CARTO, @OpenStreetMap)
+  "carto-positron": { light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" },
+  voyager: { light: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json" },
+  "dark-matter": {
+    light: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+    dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  },
+} as const satisfies Record<string, { light: string; dark?: string }>
+
+/** Nom court → entrée de `MAPLIBRE_FREE_STYLES` (alias tolérés). */
+const MAPLIBRE_FREE_ALIASES: Record<string, keyof typeof MAPLIBRE_FREE_STYLES> = {
+  dark: "dark-matter",
+  darkmatter: "dark-matter",
+  "dark-matter-carto": "dark-matter",
+  carto: "carto-positron",
+  "positron-carto": "carto-positron",
+  "voyager-carto": "voyager",
+}
+
+/** Variante sombre des styles gratuits qui n'en ont pas (OpenFreeMap n'est que clair) :
+ *  en mode sombre, `positron` / `bright` / `liberty` basculent sur `dark-matter`. */
+export const MAPLIBRE_DARK_STYLE: string =
+  MAPLIBRE_FREE_STYLES["dark-matter"].dark
+
+/**
+ * URL d'un style gratuit (`maplibreStyle`), ou `undefined` si la clé n'en est pas un.
+ * `dark` demande la variante sombre : celle du style si elle existe, sinon
+ * `MAPLIBRE_DARK_STYLE` (une carte claire en mode sombre serait illisible).
+ */
+export function freeMaplibreStyle(key: string, dark = false): string | undefined {
+  const name = key in MAPLIBRE_FREE_STYLES ? key : MAPLIBRE_FREE_ALIASES[key]
+  if (!name) return undefined
+  const entry = MAPLIBRE_FREE_STYLES[name as keyof typeof MAPLIBRE_FREE_STYLES] as {
+    light: string
+    dark?: string
+  }
+  if (!dark) return entry.dark ?? entry.light
+  return entry.dark ?? MAPLIBRE_DARK_STYLE
+}
+
 /**
  * Style d'un `<q-map provider="maplibre">` : `demotiles` (défaut), `openstreetmap` (le
  * raster de `osmStyle()`, `tiles`/`attribution` compris), une URL de style, un objet de
@@ -400,9 +490,16 @@ export function maplibreStyle(input: QMapOptionsInput = {}): { style: any; known
 
   if (key === "openstreetmap" || key === "osm")
     return {
-      style: osmStyle(input.tiles ?? OSM_TILES, input.attribution ?? OSM_ATTRIBUTION),
+      style: osmStyle(
+        tileSource(input.tiles, OSM_TILES),
+        tileSource(input.attribution, OSM_ATTRIBUTION),
+      ),
       known: true,
     }
+
+  // Styles vectoriels gratuits (OpenFreeMap, CARTO) — un nom court vaut leur URL
+  const free = freeMaplibreStyle(key, !!input.dark)
+  if (free) return { style: free, known: true }
 
   // URL absolue ou relative (le reste est un nom court inconnu)
   if (/^(https?:)?\/\//.test(raw) || raw.startsWith("/") || raw.startsWith("."))

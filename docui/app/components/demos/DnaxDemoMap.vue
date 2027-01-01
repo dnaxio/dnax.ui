@@ -7,7 +7,16 @@ import { computed, ref } from "vue"
 
 defineProps<{
   /** Demo identifier to render */
-  demo: "basic" | "marks" | "styles" | "terrain" | "openstreetmap" | "leaflet" | "maplibre"
+  demo:
+    | "basic"
+    | "marks"
+    | "styles"
+    | "terrain"
+    | "openstreetmap"
+    | "leaflet"
+    | "maplibre"
+    | "free-styles"
+    | "styled"
 }>()
 
 const publicConfig = useRuntimeConfig().public as Record<string, unknown>
@@ -21,6 +30,10 @@ const MONT_BLANC: [number, number] = [6.8649, 45.8327]
 // — styles nommés du SDK —
 const STYLES = ["streets", "basic", "dataviz", "outdoor", "satellite"] as const
 const mapStyle = ref<string>("streets")
+
+// — styles gratuits (OpenFreeMap, CARTO) —
+const FREE_STYLES = ["positron", "liberty", "bright", "voyager", "dark-matter"] as const
+const freeStyle = ref<string>("positron")
 
 // — relief & projection —
 const terrain = ref(true)
@@ -50,6 +63,66 @@ const marks = [
     position: [2.3376, 48.8606] as [number, number],
     label: "Le Louvre",
     open: true,
+  },
+]
+
+// — marqueurs stylés : icône Iconify, image (asset ou URL), formes, badge, halo —
+// Logo SVG inline (data URI) : « une image qu'on a », aucune requête réseau.
+const LOGO =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+      "<rect width='64' height='64' rx='32' fill='#f59e0b'/>" +
+      "<path d='M20 40V24h6l6 9 6-9h6v16h-6v-8l-6 8-6-8v8z' fill='#fff'/></svg>",
+  )
+
+const styledMarks = [
+  {
+    type: "marker" as const,
+    position: [2.2945, 48.8584] as [number, number],
+    icon: "lucide:star",
+    color: "primary",
+    size: 40,
+    label: "icône Iconify (lucide:star), 40 px",
+    open: true,
+  },
+  {
+    type: "marker" as const,
+    position: [2.3499, 48.853] as [number, number],
+    icon: "lucide:house",
+    color: "chart-3",
+    label: "icône + couleur du thème (chart-3)",
+  },
+  {
+    type: "marker" as const,
+    position: [2.3431, 48.8615] as [number, number],
+    image: LOGO,
+    label: "image (data URI SVG) dans l'épingle",
+  },
+  {
+    type: "marker" as const,
+    position: [2.3376, 48.8606] as [number, number],
+    image: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=200&auto=format&fit=crop",
+    shape: "avatar" as const,
+    size: 44,
+    label: "avatar — photo (URL) dans un anneau blanc",
+  },
+  {
+    type: "marker" as const,
+    position: [2.32, 48.856] as [number, number],
+    badge: 3,
+    shape: "dot" as const,
+    color: "negative",
+    label: "pastille + badge texte",
+  },
+  {
+    type: "marker" as const,
+    position: [2.365, 48.865] as [number, number],
+    icon: "lucide:camera",
+    shape: "square" as const,
+    color: "positive",
+    pulse: true,
+    label: "carré arrondi + halo pulsant",
   },
 ]
 
@@ -114,6 +187,38 @@ const onPick = (payload: { mark: { label?: string }; lat: number; lng: number })
       </p>
     </template>
 
+    <template v-else-if="demo === 'free-styles'">
+      <div class="demo-row">
+        <q-btn-group>
+          <q-btn
+            v-for="name in FREE_STYLES"
+            :key="name"
+            flat
+            no-caps
+            :color="freeStyle === name ? 'primary' : ''"
+            :label="name"
+            @click="freeStyle = name"
+          />
+        </q-btn-group>
+      </div>
+
+      <q-map
+        provider="maplibre"
+        :map-style="freeStyle"
+        :center="PARIS"
+        :zoom="11.8"
+        :marks="basicMarks"
+        :height="340"
+        :dark="false"
+      />
+      <p class="demo-meta">
+        provider="maplibre" · map-style = "{{ freeStyle }}" — style gratuit, sans clé ni compte
+        (OpenFreeMap pour liberty / bright / positron, CARTO pour voyager / dark-matter). Ici
+        <code>:dark="false"</code> montre le style tel quel ; dans une app sombre, les styles
+        clairs basculent sur dark-matter.
+      </p>
+    </template>
+
     <template v-else-if="demo === 'maplibre'">
       <q-map
         provider="maplibre"
@@ -126,6 +231,21 @@ const onPick = (payload: { mark: { label?: string }; lat: number; lng: number })
       <p class="demo-meta">
         provider="maplibre" — style de démonstration MapLibre (monde) et projection globe :
         aucune clé, aucun service tiers.
+      </p>
+    </template>
+
+    <template v-else-if="demo === 'styled'">
+      <q-map
+        :provider="provider"
+        :api-key="apiKey"
+        :center="[2.33, 48.859]"
+        :zoom="12.4"
+        :marks="styledMarks"
+        :height="340"
+        @pick="onPick"
+      />
+      <p class="demo-meta">
+        @pick → {{ picked ?? "cliquez un marqueur" }}
       </p>
     </template>
 

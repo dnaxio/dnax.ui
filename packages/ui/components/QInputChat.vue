@@ -152,6 +152,10 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  // ⚠️ `undefined` OBLIGATOIRE : sans default, Vue caste `attach` en `false` quand il est
+  // absent → `props.attach === undefined` ne matchait jamais, et la pièce jointe n'était
+  // jamais activée par `accept` seul (voir `attachEnabled`).
+  attach: undefined,
   labelPlacement: "outside",
   stackLabel: false,
   error: false,
@@ -628,23 +632,23 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
   min-width: 0;
   font-size: 14px;
 
-  /* Hauteur d'une ligne du textarea. Un composer de chat s'assied un peu plus haut
-     qu'un champ simple (40px) ; surchargée par les modifiers ci-dessous. */
-  --q-input-chat-field-height: 44px;
-  --q-input-chat-field-padding: 12px;
+  /* Hauteur d'une ligne du textarea : celle des autres champs (`--q-control-h`,
+     bordure du contrôle comprise) — 7 + 20 + 7 = 34 dans un contrôle de 36 px. */
+  --q-input-chat-field-height: calc(var(--q-control-h) - 2px);
+  --q-input-chat-field-padding: 7px;
 }
 
 /* `padding` custom (plein composeur) : le contrôle porte la hauteur, on rend au
    textarea la hauteur de champ standard pour ne pas décaler la maquette. */
 .q-input-chat.q-input-chat--custom-padding {
-  --q-input-chat-field-height: 38px;
-  --q-input-chat-field-padding: 9px;
+  --q-input-chat-field-height: calc(var(--q-control-h) - 2px);
+  --q-input-chat-field-padding: 7px;
 }
 
 /* Variante dense : une ligne resserrée (accorde le contrôle à 32px). */
 .q-input-chat.q-field--dense {
-  --q-input-chat-field-height: 32px;
-  --q-input-chat-field-padding: 6px;
+  --q-input-chat-field-height: calc(var(--q-control-h-dense) - 2px);
+  --q-input-chat-field-padding: 4px;
 }
 
 /* Padding du contrôle : valeur par défaut, surchargée par la prop `padding`
@@ -656,14 +660,26 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
   padding: var(--q-input-chat-padding, 0 12px);
 }
 
-/* `label-placement="inside"` + `filled` : réserve la hauteur du label remonté
-   (le padding du contrôle est en shorthand plus bas, d'où la spécificité montée). */
+/* `label-placement="inside"` + `filled` : le haut du fond porte le label (12 px / 9 px) ;
+   le textarea se raccourcit d'autant pour que le contrôle garde `--q-control-h` (36 px)
+   — comme les autres champs (`--q-field-content-h`, voir main.css). Le padding du
+   contrôle est un shorthand plus bas : spécificité montée. */
+.q-input-chat.q-field--label-inside.q-field--filled {
+  --q-input-chat-field-height: calc(var(--q-control-h) - 14px);
+  --q-input-chat-field-padding: 0px;
+}
+
+.q-input-chat.q-field--label-inside.q-field--dense.q-field--filled {
+  --q-input-chat-field-height: calc(var(--q-control-h-dense) - 12px);
+  --q-input-chat-field-padding: 0px;
+}
+
 .q-input-chat.q-field--label-inside.q-field--filled .q-field__control.q-input-chat__control {
-  padding-top: 18px;
+  padding-top: 12px;
 }
 
 .q-input-chat.q-field--label-inside.q-field--dense.q-field--filled .q-field__control.q-input-chat__control {
-  padding-top: 14px;
+  padding-top: 9px;
 }
 
 /* Enveloppe du textarea : prend la largeur restante (prépare les piliers gauche/droite). */
@@ -702,7 +718,7 @@ defineExpose({ focus: focus, blur: blur, clear: clear, send: send })
 .q-input-chat__control .q-input-chat__send,
 .q-input-chat__tools .q-input-chat__send {
   flex: none;
-  --q-btn-h: 30px;
+  --q-btn-h: var(--q-control-h-dense);
   font-size: 12px;
 }
 

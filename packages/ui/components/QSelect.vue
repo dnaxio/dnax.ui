@@ -443,7 +443,9 @@ const hasValue = computed(() =>
 )
 
 // — Recherche floue (fuse.js) —
-const searchEnabled = computed(() => props.useSearch !== undefined && props.useSearch !== false)
+// `useSearch` : booléen ou options. ⚠️ sans `default`, Vue caste en `false` une prop
+// booléenne absente — `!!` couvre donc les trois cas (absent/false → non, true/objet → oui).
+const searchEnabled = computed(() => !!props.useSearch)
 
 /** Input dans le champ (use-input uniquement) ; useSearch affiche un champ séparé dans la liste */
 const showInput = computed(() => props.useInput)

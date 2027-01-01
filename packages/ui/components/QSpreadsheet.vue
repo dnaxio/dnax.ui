@@ -343,6 +343,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { Icon } from "@iconify/vue"
 import QInnerLoading from "./QInnerLoading.vue"
 import QDialog from "./QDialog.vue"
+import QFileFormat from "./QFileFormat.vue"
 import { cn } from "../lib/utils"
 import { icons } from "../lib/icons"
 import { colorValue, foregroundFor } from "../lib/colors"
@@ -376,8 +377,7 @@ import { pageInfo } from "../lib/pagination"
 import { fxTextFor, searchTextFor } from "../lib/spreadsheetDisplay"
 import { cellFontFor, cellSizePx, cellWidthFor, headerMetricsFor } from "../lib/cellSize"
 import type { CellSizePreset } from "../lib/cellSize"
-import { attachmentsOf as fileAttachmentsOf, fileIconKind, formatFileSize, isAttachment, selectFiles } from "../lib/fileList"
-import type { FileIconKind } from "../lib/fileList"
+import { attachmentsOf as fileAttachmentsOf, formatFileSize, isAttachment, selectFiles } from "../lib/fileList"
 import { normalizeCellOptions } from "../lib/spreadsheetOptions"
 import { inLockRect, lockRects, prefillForRow } from "../lib/spreadsheetZones"
 import { canAddRows, canRemoveRows, clampRows } from "../lib/spreadsheetRows"
@@ -583,6 +583,11 @@ const props = withDefaults(defineProps<Props>(), {
   showChanges: true,
   dirty: false,
   changes: undefined,
+  // ⚠️ Défauts **explicites** : sans `default`, Vue caste en `false` toute prop booléenne
+  // absente → `props.autoPrefill === false` était toujours vrai (préremplissage et
+  // formules automatiques ne s'appliquaient jamais).
+  autoPrefill: true,
+  autoFormula: true,
 })
 
 // ─── i18n (en | fr) ───
@@ -1683,18 +1688,6 @@ const toggleBoolean = (row: number, column: string) => {
  */
 const attachmentsOf = (value: unknown): QSpreadsheetAttachment[] =>
   fileAttachmentsOf(value) as QSpreadsheetAttachment[]
-
-const ATTACHMENT_ICONS: Record<FileIconKind, string> = {
-  image: icons.fileImage,
-  video: icons.fileVideo,
-  audio: icons.fileAudio,
-  archive: icons.fileArchive,
-  spreadsheet: icons.fileSpreadsheet,
-  code: icons.fileCode,
-  file: icons.fileText,
-}
-
-const attachmentIcon = (att: QSpreadsheetAttachment) => ATTACHMENT_ICONS[fileIconKind(att)]
 
 const attachmentTitle = (att: QSpreadsheetAttachment) =>
   `${att.name} — ${formatFileSize(att.size)}`
@@ -6245,12 +6238,7 @@ defineExpose({
                       class="q-spreadsheet__attachment-thumb"
                       :alt="att.name"
                     />
-                    <Icon
-                      v-else
-                      :icon="attachmentIcon(att)"
-                      class="q-spreadsheet__attachment-icon"
-                      aria-hidden="true"
-                    />
+                    <QFileFormat v-else :name="att.name" size="xs" variant="soft" />
                     <span class="q-spreadsheet__attachment-name">{{ att.name }}</span>
                     <button
                       v-if="!isCellLocked(ri, col.name)"

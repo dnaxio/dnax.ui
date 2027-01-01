@@ -19,6 +19,10 @@ export interface QChartBin {
 /** Arrondit un nombre de borne pour les libellés (évite `0.30000000000000004`) */
 const clean = (v: number) => Number(v.toPrecision(12))
 
+/** Libellé d'une borne : arrondi à 2 décimales maximum — un pas irrationnel
+ *  (`(6 - 1) / 3`) produisait « 4.333333333333333 – 6 » sur l'axe. */
+const labelOf = (v: number) => Number(v.toFixed(2))
+
 /** Histogramme : répartit des valeurs numériques en `bins` tranches.
  *
  *  - `bins` par défaut : `ceil(sqrt(n))` (règle de la racine), borné à `[1, 40]` ;
@@ -38,7 +42,7 @@ export function histogram(
   const requested = Math.max(1, Math.min(40, Math.round(options.bins ?? Math.ceil(Math.sqrt(nums.length)))))
   // Domaine dégénéré (une seule valeur) : une tranche autour de la valeur
   if (hi === lo) {
-    return [{ x0: lo, x1: hi, count: nums.length, label: `${clean(lo)}` }]
+    return [{ x0: lo, x1: hi, count: nums.length, label: `${labelOf(lo)}` }]
   }
   // Le nombre de tranches demandé est **respecté** : pas d'arrondi « joli » qui le changerait.
   const step = (hi - lo) / requested
@@ -56,7 +60,7 @@ export function histogram(
     const bin = bins[i]
     if (bin) bin.count++
   }
-  for (const bin of bins) bin.label = `${clean(bin.x0)} – ${clean(bin.x1)}`
+  for (const bin of bins) bin.label = `${labelOf(bin.x0)} – ${labelOf(bin.x1)}`
   return bins
 }
 

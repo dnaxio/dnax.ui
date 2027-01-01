@@ -3,7 +3,9 @@
 //
 // Différences avec le moteur MapTiler, qui partage pourtant la même base :
 //  - **aucun catalogue de styles** ni clé d'API : le style (`map-style`) est résolu par
-//    `maplibreStyle()` — style de démonstration MapLibre, raster OSM, URL ou objet ;
+//    `maplibreStyle()` — style de démonstration MapLibre, raster OSM, styles gratuits
+//    (OpenFreeMap, CARTO : `positron`, `liberty`, `bright`, `dark-matter`, `voyager`),
+//    URL ou objet ;
 //  - **aucun contrôle par défaut** : le SDK MapTiler ajoute zoom/géolocalisation tout
 //    seul, ici ils sont montés explicitement depuis les props ;
 //  - **pas de source de relief** : `terrain` n'a pas d'effet (on passe `options.terrain`
@@ -64,7 +66,7 @@ export async function createMaplibreEngine(input: MapEngineInput): Promise<MapEn
 
     setView: (center, zoom) => map.jumpTo({ center, zoom }),
 
-    setStyle: (style) => map.setStyle(maplibreStyle({ style }).style),
+    setStyle: (style, dark) => map.setStyle(maplibreStyle({ style, dark }).style),
 
     setMarks: (marks) => {
       clear()

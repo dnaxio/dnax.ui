@@ -1851,8 +1851,9 @@ Environ 144 composants publics dans `packages/ui/components/` (hors `_QBtnAction
 confrontés au catalogue Quasar (skill `quasar`). **Absents, sans équivalent** :
 
 - **Formulaires (cluster principal)** : `QForm` (validation groupée), `QField` (wrapper de champ
-  custom), `QToggle` (interrupteur — `QSkeleton` prévoit déjà un type `QToggle` + CSS dédié),
-  `QOptionGroup`, `QRange` (double curseur), `QKnob`, `QColorPicker`.
+  custom), ~~`QToggle`~~ (interrupteur — **couvert par `QSwitch`**, ajouté le 2026-12-31 : voir
+  `decisions.md` ; `QSkeleton` accepte aussi `type="QSwitch"`), `QOptionGroup`, `QRange`
+  (double curseur), `QKnob`, `QColorPicker`.
 - **Données** : `QBanner`, `QMarkupTable` (table HTML stylée, distincte de `QTable`), `QTree`.
 - **Overlays / navigation** : `QMenu` (menu libre / contextuel — partiellement couvert par
   `QBtnDropdown` + `QNavMenu`), `QPopupEdit`,
@@ -2184,3 +2185,19 @@ masque laissent voir la surface réelle derrière, **quelle que soit sa couleur*
 - Le total d'une colonne sparkline est vide (pas d'agrégat d'un tableau).
 - Couleurs : tokens dnax (`primary`, `chart-1`, `muted-foreground`) ou CSS.
 - Pour une **jauge de progression** simple, `{ type: 'bar', max: 100 }` suffit.
+
+## Vue caste en `false` toute prop booléenne absente — piège du `??` (2026-12-31)
+
+Vue 3 (`resolvePropValue`) : pour une prop dont le type contient `Boolean` **sans `default`**,
+la valeur absente devient `false` — jamais `undefined`. Donc `props.x ?? defaut`,
+`props.x === undefined`, `props.x !== false`, `props.x !== true` sont **toujours** faux/vrais
+et le composant ignore son défaut documenté.
+
+- Correctif : déclarer le default. `undefined` quand « non renseigné » doit laisser décider
+  un fallback (`dark: undefined`, `modelValue: undefined`, `attach: undefined`, `empty: undefined`),
+  la valeur annoncée quand elle est `true` (`autoPrefill: true`, `flip: true`).
+- `props.x === true` reste correct (le cast `false` = « pas activé »).
+- Garde-fou : `packages/ui/lib/booleanProps.test.ts` (scan de `interface Props`).
+- Cas traités : QMap (dark/terrain/navigation/geolocate/scale/fullscreen), QSpreadsheet
+  (autoPrefill/autoFormula), QBtnActions (flip), QCollapse (modelValue), QInputChat (attach),
+  QChart (empty) + `useRadius`/`resolveRadius` (`radius: false` = non renseigné).

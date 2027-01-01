@@ -8,6 +8,9 @@ import {
   isKnownProvider,
   leafletOptionsOf,
   MAPLIBRE_DEMO_STYLE,
+  freeMaplibreStyle,
+  MAPLIBRE_DARK_STYLE,
+  MAPLIBRE_FREE_STYLES,
   maplibreOptionsOf,
   maplibreStyle,
   mapHeight,
@@ -361,5 +364,104 @@ describe("maplibreStyle / maplibreOptionsOf", () => {
     expect(options.map.maxZoom).toBe(18)
     expect(options.map.pitch).toBe(45)
     expect(options.styleKnown).toBe(true)
+  })
+})
+
+describe("audit QMap 2026-12-31 : styles et fournisseurs", () => {
+  it("MAP_STYLE_KEYS ne contient plus `stage` (absent du SDK v4 → carte vide)", async () => {
+    const { MAP_STYLE_KEYS } = await import("./map")
+    expect(MAP_STYLE_KEYS.includes("stage" as any)).toBe(false)
+    // chaque clé est bien reconnue comme un nom court (et non passée comme ID brut)
+    for (const key of MAP_STYLE_KEYS) expect(mapStyleKey(key)).toBe(key)
+  })
+
+  it("un nom inconnu (casse comprise) reste un ID brut, jamais un style nommé", () => {
+    expect(mapStyleKey("stage")).toBeUndefined()
+    expect(mapStyleKey("streets-v4")).toBeUndefined()
+  })
+})
+
+describe("audit QMap 2026-12-31 : tuiles raster vides", () => {
+  it("une prop `tiles` vide bascule sur les tuiles OpenStreetMap (pas `tiles: [\"\"]`)", () => {
+    const options = mapOptionsOf({ provider: "openstreetmap", tiles: "", attribution: "" })
+    expect(options.style.sources.osm.tiles).toEqual([OSM_TILES])
+    expect(options.style.sources.osm.attribution).toBe(OSM_ATTRIBUTION)
+  })
+
+  it("des espaces seuls valent absents (même garde pour MapLibre)", () => {
+    const map = mapOptionsOf({ provider: "osm", tiles: "   ", attribution: "\n" })
+    expect(map.style.sources.osm.tiles).toEqual([OSM_TILES])
+    expect(map.style.sources.osm.attribution).toBe(OSM_ATTRIBUTION)
+
+    const lib = maplibreStyle({ style: "openstreetmap", tiles: "", attribution: "" })
+    expect(lib.style.sources.osm.tiles).toEqual([OSM_TILES])
+    expect(lib.style.sources.osm.attribution).toBe(OSM_ATTRIBUTION)
+  })
+
+  it("une source personnalisée reste prioritaire", () => {
+    const options = mapOptionsOf({
+      provider: "openstreetmap",
+      tiles: " https://tuiles.example/{z}/{x}/{y}.png ",
+      attribution: "© Moi",
+    })
+    expect(options.style.sources.osm.tiles).toEqual(["https://tuiles.example/{z}/{x}/{y}.png"])
+    expect(options.style.sources.osm.attribution).toBe("© Moi")
+  })
+})
+
+describe("styles gratuits MapLibre (OpenFreeMap, CARTO)", () => {
+  it("un nom court vaut l'URL du style (connu, pas de repli)", () => {
+    expect(maplibreStyle({ style: "positron" })).toEqual({
+      style: "https://tiles.openfreemap.org/styles/positron",
+      known: true,
+    })
+    expect(maplibreStyle({ style: "liberty" }).style).toBe(
+      "https://tiles.openfreemap.org/styles/liberty",
+    )
+    expect(maplibreStyle({ style: " Bright " }).style).toBe(
+      "https://tiles.openfreemap.org/styles/bright",
+    )
+    expect(maplibreStyle({ style: "voyager" }).style).toBe(
+      "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+    )
+    expect(maplibreStyle({ style: "carto-positron" }).style).toBe(
+      "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    )
+  })
+
+  it("`dark` suit le mode sombre : dark-matter pour les styles clairs", () => {
+    const darkMatter = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+    expect(maplibreStyle({ style: "dark-matter" }).style).toBe(darkMatter)
+    expect(maplibreStyle({ style: "dark-matter", dark: true }).style).toBe(darkMatter)
+    // OpenFreeMap n'a pas de variante sombre → bascule sur dark-matter
+    expect(maplibreStyle({ style: "positron", dark: true }).style).toBe(darkMatter)
+    expect(maplibreStyle({ style: "liberty", dark: true }).style).toBe(darkMatter)
+    expect(MAPLIBRE_DARK_STYLE).toBe(darkMatter)
+  })
+
+  it("alias : dark, darkmatter, carto", () => {
+    expect(freeMaplibreStyle("dark")).toBe("https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json")
+    expect(freeMaplibreStyle("darkmatter")).toBe(MAPLIBRE_DARK_STYLE)
+    expect(freeMaplibreStyle("carto")).toBe(
+      "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    )
+    expect(freeMaplibreStyle("inconnu")).toBeUndefined()
+  })
+
+  it("un nom court inconnu garde son avertissement et le style de démo", () => {
+    expect(maplibreStyle({ style: "topo" })).toEqual({ style: MAPLIBRE_DEMO_STYLE, known: false })
+    expect(maplibreStyle({ style: "satellite" }).known).toBe(false)
+  })
+
+  it("les options de MapLibre passent le mode sombre au style", () => {
+    const options = maplibreOptionsOf({ style: "positron", dark: true })
+    expect(options.styleKnown).toBe(true)
+    expect(options.map.style).toBe(MAPLIBRE_DARK_STYLE)
+  })
+
+  it("chaque style gratuit a une URL https valide", () => {
+    for (const [name, entry] of Object.entries(MAPLIBRE_FREE_STYLES)) {
+      expect({ name, ok: /^https:\/\//.test(entry.light) }).toEqual({ name, ok: true })
+    }
   })
 })
