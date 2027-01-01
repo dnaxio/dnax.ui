@@ -30,6 +30,8 @@ interface Props {
   activeColors?: string[]
   /** Couleur des jours sans valeur (0 / null) — défaut CSS (gris translucide) */
   minimumColor?: string
+  /** Les **5 niveaux** d'un coup : `[vide, niveau 1 … niveau 4]` — prioritaire sur `minimum-color` / `active-colors` */
+  levelColors?: string[]
   /** Premier jour de la semaine : 0 = dimanche … 6 = samedi (défaut 1 = lundi) */
   firstDayOfWeek?: number
   /** Remplit les jours d'avant les données (dans la première semaine) à 0 au lieu de vides */
@@ -40,6 +42,24 @@ interface Props {
   xGap?: number | string
   /** Écart vertical entre lignes (px ou valeur CSS) — défaut selon `size` */
   yGap?: number | string
+  /** Écart unique (les deux axes) — `x-gap` / `y-gap` restent prioritaires s'ils sont fournis */
+  gap?: number | string
+  /** Taille d'une case (px ou valeur CSS) — prioritaire sur `size` */
+  cellSize?: number | string
+  /** Rayon des coins d'une case (px) — défaut 2 */
+  cornerRadius?: number | string
+  /** Quelles lignes reçoivent un libellé de jour : `odd` (défaut), `even` ou `all` */
+  tickFilter?: "all" | "odd" | "even"
+  /** Libellé de jour : complet (`Mon`) ou initiale (`M`) */
+  labelFormat?: "full" | "initial"
+  /** Opacité par ligne (nombre unique ou tableau de 7) — ex. atténuer le week-end */
+  rowOpacity?: number | number[]
+  /** Opacité des cases non survolées pendant un survol (1 = aucune) — ex. 0.3 */
+  inactiveOpacity?: number
+  /** Forme de l'indicateur « moins → plus » : pastilles (`swatches`, défaut) ou barre dégradée */
+  legendVariant?: "swatches" | "gradient"
+  /** Apparition des cases en vague, colonne par colonne (désactivable ; coupé en `prefers-reduced-motion`) */
+  animate?: boolean
   /** Affiche les jours de la semaine à gauche */
   showWeekLabels?: boolean
   /** Affiche les mois au-dessus */
@@ -68,6 +88,11 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false,
   tooltip: true,
   ariaLabel: "",
+  tickFilter: "odd",
+  labelFormat: "full",
+  inactiveOpacity: 1,
+  legendVariant: "swatches",
+  animate: true,
 })
 
 const emit = defineEmits<{
@@ -80,17 +105,22 @@ const locale = computed(() => dateLocale(configLang.value))
 const labels = computed(() => heatmapLabels(configLang.value))
 
 // — Grille —
+const paletteOptions = computed(() => ({
+  colorTheme: props.colorTheme,
+  activeColors: props.activeColors,
+  minimumColor: props.minimumColor,
+  levelColors: props.levelColors,
+}))
+
 const layout = computed(() =>
   buildHeatmap(props.data, {
-    colorTheme: props.colorTheme,
-    activeColors: props.activeColors,
-    minimumColor: props.minimumColor,
+    ...paletteOptions.value,
     firstDayOfWeek: props.firstDayOfWeek,
     fillCalendarLeading: props.fillCalendarLeading,
   }),
 )
 
-const palette = computed(() => heatmapPalette({ colorTheme: props.colorTheme, activeColors: props.activeColors, minimumColor: props.minimumColor }))
+const palette = computed(() => heatmapPalette(paletteOptions.value))
 
 const LOADING_COLUMNS = 53
 const cells = computed<HeatmapCell[]>(() =>
@@ -106,7 +136,9 @@ const months = computed(() =>
     ? heatmapLoadingMonthLabels(locale.value)
     : heatmapMonthLabels(cells.value, columns.value, locale.value),
 )
-const weekdays = computed(() => heatmapWeekdayLabels(locale.value, props.firstDayOfWeek))
+const weekdays = computed(() =>
+  heatmapWeekdayLabels(locale.value, props.firstDayOfWeek, props.tickFilter, props.labelFormat),
+)
 
 // — Style : variables CSS de la grille —
 const cssLength = (value: number | string | undefined): string | undefined => {
@@ -116,14 +148,29 @@ const cssLength = (value: number | string | undefined): string | undefined => {
 
 const rootStyle = computed<Record<string, string>>(() => {
   const style: Record<string, string> = {}
-  const x = cssLength(props.xGap)
-  const y = cssLength(props.yGap)
+  const gap = cssLength(props.gap)
+  // `x-gap` / `y-gap` gagnent sur le raccourci `gap`
+  const x = cssLength(props.xGap) ?? gap
+  const y = cssLength(props.yGap) ?? gap
   if (x) style["--q-heatmap-gap-x"] = x
   if (y) style["--q-heatmap-gap-y"] = y
-  const min = props.minimumColor?.trim()
-  if (min) style["--q-heatmap-empty"] = min
+  const cell = cssLength(props.cellSize)
+  if (cell) style["--q-heatmap-cell"] = cell
+  const radius = cssLength(props.cornerRadius)
+  if (radius) style["--q-heatmap-radius"] = radius
+  const empty = palette.value.empty ?? props.minimumColor?.trim()
+  if (empty) style["--q-heatmap-empty"] = empty
+  if (props.inactiveOpacity < 1) style["--q-heatmap-inactive-opacity"] = String(props.inactiveOpacity)
   return style
 })
+
+/** Opacité d'une ligne (`row-opacity`) : nombre unique ou tableau de 7 (0 = première ligne). */
+const rowOpacityAt = (row: number): number => {
+  const value = props.rowOpacity
+  if (typeof value === "number") return value
+  if (Array.isArray(value)) return typeof value[row] === "number" ? value[row]! : 1
+  return 1
+}
 
 const gridStyle = computed<Record<string, string>>(() => {
   const tracks: string[] = []
@@ -148,6 +195,12 @@ const cellStyle = (cell: HeatmapCell): Record<string, string> => {
     gridColumn: `${colBase.value + cell.colIndex} / span 1`,
   }
   if (cell.value !== null && cell.color) style.backgroundColor = cell.color
+  // Opacité de ligne en variable (pas en `opacity` inline) : le survol peut ainsi la
+  // multiplier au lieu d'être écrasé par le style inline.
+  const opacity = rowOpacityAt(cell.rowIndex)
+  if (opacity !== 1) style["--q-heatmap-row-opacity"] = String(opacity)
+  // Vague d'apparition : léger décalage par colonne (plafonné à 600 ms sur 53 semaines)
+  if (props.animate && !props.loading) style["--q-heatmap-delay"] = `${Math.min(cell.colIndex, 50) * 12}ms`
   return style
 }
 
@@ -156,10 +209,15 @@ const monthStyle = (label: { start: number; span: number }): Record<string, stri
   gridColumn: `${colBase.value + label.start} / span ${label.span}`,
 })
 
-const weekdayStyle = (row: number): Record<string, string> => ({
-  gridRow: `${rowBase.value + row} / span 1`,
-  gridColumn: "1 / span 1",
-})
+const weekdayStyle = (row: number): Record<string, string> => {
+  const style: Record<string, string> = {
+    gridRow: `${rowBase.value + row} / span 1`,
+    gridColumn: "1 / span 1",
+  }
+  const opacity = rowOpacityAt(row)
+  if (opacity !== 1) style.opacity = String(opacity)
+  return style
+}
 
 // — Infobulle —
 const tip = ref<{ left: number; top: number; cell: HeatmapCell } | null>(null)
@@ -185,6 +243,12 @@ function hideTip(delay = 0) {
     tip.value = null
   }
 }
+
+/** Dégradé de l'indicateur (`legend-variant="gradient"`) : vide → niveau 4. */
+const legendGradient = computed(() => {
+  const colors = [palette.value.empty ?? "var(--q-heatmap-empty)", ...palette.value.active]
+  return `linear-gradient(90deg, ${colors.join(", ")})`
+})
 
 const tipText = computed(() => {
   const cell = tip.value?.cell
@@ -288,7 +352,8 @@ onBeforeUnmount(() => {
           <span class="q-heatmap__indicator-label">
             <slot name="indicator-leading-text">{{ labels.less }}</slot>
           </span>
-          <span class="q-heatmap__swatches">
+          <span v-if="legendVariant === 'gradient'" class="q-heatmap__gradient" :style="{ backgroundImage: legendGradient }" />
+          <span v-else class="q-heatmap__swatches">
             <span class="q-heatmap__swatch q-heatmap__swatch--empty" />
             <span
               v-for="(c, i) in palette.active"

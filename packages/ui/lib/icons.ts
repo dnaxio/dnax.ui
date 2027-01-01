@@ -67,6 +67,11 @@ export const icons = {
   bell: "lucide:bell",
   circleCheck: "lucide:circle-check",
   circleX: "lucide:circle-x",
+  // — QTrace / QTraceQueue (file de tâches d'un agent) —
+  circle: "lucide:circle",
+  circleDot: "lucide:circle-dot",
+  listTodo: "lucide:list-todo",
+  listChecks: "lucide:list-checks",
   triangleAlert: "lucide:triangle-alert",
   tableCellsMerge: "lucide:table-cells-merge",
   // — QCamera —

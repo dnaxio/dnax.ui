@@ -12,7 +12,7 @@ seo:
 ---
 # ⚠️ Le badge recopie la version de packages/ui/package.json — à garder en phase à chaque bump.
 badge:
-  label: v0.1.3
+  label: v0.1.4
   text: Quasar-style API for Vue 3
   href: /docs/getting-started/installation
 navLinks:
@@ -48,9 +48,6 @@ siteName: Dnax UI
 ::
 
 ::landing-features
-::
-
-::landing-families
 ::
 
 ::landing-plugins

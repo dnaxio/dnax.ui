@@ -13,6 +13,10 @@ seo:
 MapLibre GL JS superset). The SDK is loaded **client-side only**, on mount — nothing
 map-related runs during SSR. A position is always `[longitude, latitude]`.
 
+> No tiles, no SDK? For a **choropleth** (regions coloured by value, GeoJSON or TopoJSON, pure
+> SVG, SSR) use [`QChoropleth`](/docs/components/choropleth); for a **spinning globe** that
+> unrolls into a flat map use [`QGlobe`](/docs/components/globe).
+
 ## First map
 
 ::prose-show-case

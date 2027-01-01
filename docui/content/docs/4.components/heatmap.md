@@ -35,7 +35,8 @@ const data = ref([
 ## Built-in colour themes
 
 `color-theme` applies one of the built-in palettes: `green` (default), `blue`, `orange`,
-`purple`, `red`. Each theme has 4 levels, from the lightest to the darkest.
+`purple`, `red`, `yellow`, `violet`. Each theme has 4 levels. `yellow` and `violet` are the
+dark-background scales of the bklit reference (first level dark, fourth vivid).
 
 ::prose-show-case
 <dnax-demo-heatmap demo="themes"></dnax-demo-heatmap>
@@ -58,6 +59,8 @@ const data = ref([
   <q-heatmap :data="data" color-theme="orange" />
   <q-heatmap :data="data" color-theme="purple" />
   <q-heatmap :data="data" color-theme="red" />
+  <q-heatmap :data="data" color-theme="yellow" />
+  <q-heatmap :data="data" color-theme="violet" />
 </template>
 ```
 ::
@@ -144,18 +147,72 @@ point into 0 instead of blank cells.
 ```
 ::
 
+## bklit-style options
+
+The options of the [bklit heatmap chart](https://bklit.com/docs/components/heatmap-chart) are
+available, named the Dnax way (kebab-case props):
+
+- **`level-colors`** — the 5 levels in one array: `[empty, level 1 … level 4]` (same as `levelColors`).
+- **`corner-radius`** — cell corner radius in px (default 2).
+- **`gap`** — single gap for both axes (the pixel gap between cells); `x-gap` / `y-gap` win when set.
+- **`cell-size`** — cell size in px, overriding `size`.
+- **`first-day-of-week`** — `0` starts the week on Sunday (`weekStartDay`).
+- **`tick-filter`** — `odd` (default: lines 1, 3, 5), `even` (0, 2, 4) or `all`.
+- **`label-format`** — `full` (`Mon`) or `initial` (`M`).
+- **`row-opacity`** — number or 7-value array, e.g. fade weekends (`[1, 1, 1, 1, 1, 0.35, 0.35]`).
+- **`inactive-opacity`** — opacity of the other cells while one is hovered (default `1` = no dim; `0.3` = the bklit dim).
+- **`legend-variant`** — `swatches` (default) or `gradient` bar.
+- **`animate`** — cells settle in column by column (default `true`; off with `prefers-reduced-motion`).
+
+::prose-show-case
+<dnax-demo-heatmap demo="scales"></dnax-demo-heatmap>
+
+#code
+
+```vue
+<script setup lang="ts">
+const levels = ["#2a2a2a", "#6d6137", "#a08735", "#caa82c", "#f5c910"] // empty + 4 levels
+const weekendOpacity = [1, 1, 1, 1, 1, 0.35, 0.35]
+</script>
+
+<template>
+  <q-heatmap :data="data" color-theme="yellow" :first-day-of-week="0" :corner-radius="3" :gap="3" />
+  <q-heatmap :data="data" color-theme="violet" :first-day-of-week="0" :corner-radius="3" :gap="3" />
+  <q-heatmap
+    :data="data"
+    :level-colors="levels"
+    :row-opacity="weekendOpacity"
+    :inactive-opacity="0.35"
+    tick-filter="even"
+    label-format="initial"
+    legend-variant="gradient"
+  />
+</template>
+```
+::
+
 ## Options
 
 | Prop | Type | Default | Role |
 | --- | --- | --- | --- |
 | `data` | `{ timestamp, value? }[]` | `[]` | One entry per day; `value: null` = no data; a missing day inside the range counts as `0` |
-| `color-theme` | `green \| blue \| orange \| purple \| red` | `green` | Built-in 4-level palette |
+| `color-theme` | `green \| blue \| orange \| purple \| red \| yellow \| violet` | `green` | Built-in 4-level palette |
 | `active-colors` | `string[]` | — | Explicit level colours (overrides `color-theme`) |
 | `minimum-color` | `string` | CSS default | Colour of days at 0 / without value |
+| `level-colors` | `string[]` | — | 5 levels at once: `[empty, level 1 … level 4]` (overrides `minimum-color` / `active-colors`) |
 | `first-day-of-week` | `number` (0–6) | `1` | Week start: 0 = Sunday … 6 = Saturday |
 | `fill-calendar-leading` | `boolean` | `false` | Fill the days before the first data point (first week) with 0 |
 | `size` | `small \| medium \| large` | `medium` | Cell size and default gaps (10/11/12px) |
 | `x-gap` / `y-gap` | `number \| string` | per size | Gap between columns / rows (px or CSS length) |
+| `gap` | `number \| string` | — | Single gap for both axes (`x-gap` / `y-gap` win when set) |
+| `cell-size` | `number \| string` | per size | Cell size, overrides `size` |
+| `corner-radius` | `number \| string` | `2` | Cell corner radius (px) |
+| `tick-filter` | `all \| odd \| even` | `odd` | Which weekday rows get a label |
+| `label-format` | `full \| initial` | `full` | Weekday label: `Mon` or `M` |
+| `row-opacity` | `number \| number[]` | `1` | Per-row opacity (7 values, row 0 first) — e.g. fade weekends |
+| `inactive-opacity` | `number` | `1` | Opacity of the other cells while one is hovered |
+| `legend-variant` | `swatches \| gradient` | `swatches` | Legend shape |
+| `animate` | `boolean` | `true` | Column-by-column entrance fade |
 | `show-month-labels` | `boolean` | `true` | Month labels above the grid |
 | `show-week-labels` | `boolean` | `true` | Weekday labels on the left (every other row) |
 | `show-color-indicator` | `boolean` | `true` | Legend “Less → More” below the grid |
@@ -173,7 +230,9 @@ point into 0 instead of blank cells.
 - **Month labels.** A column belongs to the month of its first non-empty day; a month
   spanning fewer than 3 columns is not labelled (so labels never collide).
 - **Weekday labels.** Rows 1, 3 and 5 (Tuesday, Thursday, Saturday with a Monday start),
-  matching the design of GitHub / Naive UI.
+  matching the design of GitHub / Naive UI — change with `tick-filter` (`odd` default,
+  `even` for Monday / Wednesday / Friday, `all` for the seven) and `label-format`
+  (`full` / `initial`).
 - **Reactive.** Everything is computed from `data` and the props: updating `data` rebuilds
   the grid; the tooltip hides when the page scrolls.
 

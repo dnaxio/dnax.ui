@@ -13725,6 +13725,7 @@ a.q-breadcrumbs__el:hover {
   --q-heatmap-radius: 2px;
   --q-heatmap-font: 11px;
   --q-heatmap-empty: rgb(0 0 0 / 0.07);
+  --q-heatmap-inactive-opacity: 1;
   display: inline-flex;
   flex-direction: column;
   gap: 6px;
@@ -13735,7 +13736,8 @@ a.q-breadcrumbs__el:hover {
 }
 
 .dark .q-heatmap {
-  --q-heatmap-empty: rgb(255 255 255 / 0.08);
+  /* 0.12 : les cases vides restent lisibles sur fond sombre (référence bklit) */
+  --q-heatmap-empty: rgb(255 255 255 / 0.12);
 }
 
 .q-heatmap--small {
@@ -13806,6 +13808,42 @@ a.q-breadcrumbs__el:hover {
   cursor: pointer;
 }
 
+/* Survol : les autres cases s'effacent (opacité réglable par `inactive-opacity`).
+   L'opacité de ligne (`row-opacity`) passe par `--q-heatmap-row-opacity` pour être
+   multipliée ici, et non écrasée par un `opacity` inline. */
+.q-heatmap__cell {
+  opacity: var(--q-heatmap-row-opacity, 1);
+}
+
+/* Vague d'apparition (props `animate`) : la case fond et se pose, colonne par colonne */
+.q-heatmap__cell[style*="--q-heatmap-delay"] {
+  /* `backwards` seulement : une fois posée, la case reprend son opacité CSS normale
+     (sinon le remplissage final écraserait l'atténuation au survol). */
+  animation: q-heatmap-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--q-heatmap-delay, 0ms);
+}
+
+@keyframes q-heatmap-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: var(--q-heatmap-row-opacity, 1);
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-heatmap__cell[style*="--q-heatmap-delay"] {
+    animation: none;
+  }
+}
+
+.q-heatmap__grid:has(.q-heatmap__cell:hover) .q-heatmap__cell:not(:hover) {
+  opacity: calc(var(--q-heatmap-row-opacity, 1) * var(--q-heatmap-inactive-opacity, 1));
+}
+
 .q-heatmap__cell--clickable:hover {
   transform: scale(1.25);
   box-shadow: 0 0 0 1px var(--foreground, #1d1d1d);
@@ -13861,6 +13899,15 @@ a.q-breadcrumbs__el:hover {
   background-color: var(--q-heatmap-empty);
 }
 
+/* Indicateur en barre dégradée (legend-variant="gradient") */
+.q-heatmap__gradient {
+  display: block;
+  width: calc(var(--q-heatmap-cell) * 5 + var(--q-heatmap-gap-x) * 4);
+  height: var(--q-heatmap-cell);
+  border-radius: var(--q-heatmap-radius);
+  background-size: 100% 100%;
+}
+
 .q-heatmap__tooltip {
   position: fixed;
   z-index: 9999;
@@ -13885,6 +13932,474 @@ a.q-breadcrumbs__el:hover {
   }
   .q-heatmap__cell--clickable:hover {
     transform: none;
+  }
+}
+
+/* ===== QChoropleth — carte choroplèthe (régions colorées par valeur) =====
+   SVG pur : une <path> par région, projetée en Mercator et ajustée au cadre. Les paliers
+   viennent de la même échelle que <q-heatmap> (`levelColors`, `colorTheme`, `minimumColor`).
+   Le contour et l'atténuation au survol sont pilotés par variables CSS. */
+.q-choropleth {
+  --q-choropleth-faded-opacity: 0.4;
+  --q-choropleth-stroke: var(--border, rgb(0 0 0 / 0.14));
+  --q-choropleth-stroke-width: 0.5;
+  --q-choropleth-empty: rgb(0 0 0 / 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.dark .q-choropleth {
+  --q-choropleth-empty: rgb(255 255 255 / 0.12);
+}
+
+.q-choropleth__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+}
+
+.q-choropleth--zoomed .q-choropleth__svg {
+  cursor: grab;
+}
+
+.q-choropleth--zoomed .q-choropleth__svg:active {
+  cursor: grabbing;
+}
+
+.q-choropleth__camera {
+  transform-origin: 0 0;
+}
+
+.q-choropleth__graticule path {
+  stroke: var(--border, rgb(0 0 0 / 0.12));
+  stroke-width: 0.5;
+  opacity: 0.6;
+}
+
+.q-choropleth__region {
+  stroke: var(--q-choropleth-stroke);
+  stroke-width: var(--q-choropleth-stroke-width);
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  transition: opacity 0.15s ease;
+}
+
+.q-choropleth__region--empty {
+  fill: var(--q-choropleth-empty);
+}
+
+.q-choropleth__regions:hover .q-choropleth__region:not(:hover) {
+  opacity: var(--q-choropleth-faded-opacity);
+}
+
+.q-choropleth__region--focused {
+  stroke: var(--foreground, #1d1d1d);
+  stroke-width: calc(var(--q-choropleth-stroke-width) * 2);
+}
+
+.q-choropleth__marker {
+  pointer-events: none;
+}
+
+.q-choropleth__marker-shape {
+  stroke: var(--card, #fff);
+  stroke-width: 1.5;
+}
+
+.q-choropleth__marker-pulse {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  opacity: 0.6;
+  animation: q-choropleth-pulse 1.8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes q-choropleth-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.q-choropleth__marker-label {
+  font-size: 10px;
+  fill: var(--foreground, #1d1d1d);
+  paint-order: stroke;
+  stroke: var(--card, #fff);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.q-choropleth__empty {
+  margin: 0;
+  font-size: 12px;
+}
+
+.q-choropleth__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.q-choropleth__indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.q-choropleth__swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.q-choropleth__swatch {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background-color: var(--q-choropleth-empty);
+}
+
+.q-choropleth--loading .q-choropleth__region {
+  animation: q-choropleth-loading 1.6s ease-in-out infinite;
+}
+
+@keyframes q-choropleth-loading {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.q-choropleth--animate .q-choropleth__region {
+  animation: q-choropleth-in 0.45s ease both;
+  animation-delay: var(--q-choropleth-delay, 0ms);
+}
+
+@keyframes q-choropleth-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.q-choropleth__tooltip {
+  position: fixed;
+  z-index: 9999;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  transform: translate(-50%, -100%);
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background-color: var(--q-tooltip-bg, #3a3a3a);
+  color: var(--q-tooltip-fg, #fff);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.q-choropleth__tooltip-name {
+  font-weight: 600;
+}
+
+.q-choropleth__tooltip-value {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-choropleth--animate .q-choropleth__region,
+  .q-choropleth__marker-pulse,
+  .q-choropleth--loading .q-choropleth__region {
+    animation: none;
+  }
+  .q-choropleth__region {
+    transition: none;
+  }
+}
+
+/* ===== QGlobe — globe orthographique + carte plate (SVG pur) =====
+   Même échelle de couleurs que <q-choropleth> / <q-heatmap>. Le globe est découpé à
+   l'horizon, la carte plate projette le monde entier. `--q-globe-transition` règle le
+   fondu entre les deux vues (globe ↔ carte). */
+.q-globe {
+  --q-globe-faded-opacity: 0.4;
+  --q-globe-transition: 600ms;
+  --q-globe-stroke: var(--border, rgb(0 0 0 / 0.14));
+  --q-globe-stroke-width: 0.5;
+  --q-globe-empty: rgb(0 0 0 / 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.dark .q-globe {
+  --q-globe-empty: rgb(255 255 255 / 0.12);
+}
+
+.q-globe__stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.q-globe__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.q-globe--dragging .q-globe__svg {
+  cursor: grabbing;
+}
+
+.q-globe__sphere {
+  fill: var(--muted, rgb(0 0 0 / 0.06));
+  stroke: var(--border, rgb(0 0 0 / 0.12));
+  stroke-width: 1;
+}
+
+.q-globe__map-bg {
+  fill: var(--muted, rgb(0 0 0 / 0.04));
+}
+
+.q-globe__region {
+  stroke: var(--q-globe-stroke);
+  stroke-width: var(--q-globe-stroke-width);
+  stroke-linejoin: round;
+  transition: opacity 0.15s ease;
+}
+
+.q-globe__region--empty {
+  fill: var(--q-globe-empty);
+}
+
+.q-globe__regions:hover .q-globe__region:not(:hover) {
+  opacity: var(--q-globe-faded-opacity);
+}
+
+.q-globe__region--focused {
+  stroke: var(--foreground, #1d1d1d);
+  stroke-width: calc(var(--q-globe-stroke-width) * 2);
+}
+
+.q-globe__graticule path {
+  stroke: var(--border, rgb(0 0 0 / 0.12));
+  stroke-width: 0.5;
+  opacity: 0.55;
+}
+
+.q-globe__marker {
+  pointer-events: none;
+}
+
+.q-globe__marker-dot {
+  stroke: var(--card, #fff);
+  stroke-width: 1.5;
+}
+
+.q-globe__marker-pulse {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  opacity: 0.6;
+  animation: q-globe-pulse 1.8s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes q-globe-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.q-globe__marker-label {
+  font-size: 10px;
+  fill: var(--foreground, #1d1d1d);
+  paint-order: stroke;
+  stroke: var(--card, #fff);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+/* Le globe et la carte se fondent l'un dans l'autre (Transition Vue) */
+.q-globe-fade-enter-active,
+.q-globe-fade-leave-active {
+  transition: opacity var(--q-globe-transition) ease;
+}
+
+.q-globe-fade-enter-from,
+.q-globe-fade-leave-to {
+  opacity: 0;
+}
+
+.q-globe__empty {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* Surimpressions : sélecteur Globe/Carte et contrôles de zoom */
+.q-globe__toggle,
+.q-globe__zoom {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: 8px;
+  background-color: var(--card, #fff);
+  color: var(--foreground, #1d1d1d);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.06);
+}
+
+.q-globe__toggle {
+  top: 8px;
+  left: 8px;
+}
+
+.q-globe__zoom {
+  right: 8px;
+  bottom: 8px;
+  flex-direction: column;
+}
+
+.q-globe__toggle-btn,
+.q-globe__zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.q-globe__toggle-btn:hover,
+.q-globe__zoom-btn:hover {
+  background-color: var(--muted, rgb(0 0 0 / 0.06));
+}
+
+.q-globe__toggle-btn--active {
+  background-color: var(--primary, #1976d2);
+  color: var(--primary-foreground, #fff);
+}
+
+.q-globe__toggle-btn--active:hover {
+  background-color: var(--primary, #1976d2);
+}
+
+.q-globe__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.q-globe__indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.q-globe__swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.q-globe__swatch {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background-color: var(--q-globe-empty);
+}
+
+.q-globe__tooltip {
+  position: fixed;
+  z-index: 9999;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  transform: translate(-50%, -100%);
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background-color: var(--q-tooltip-bg, #3a3a3a);
+  color: var(--q-tooltip-fg, #fff);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.q-globe__tooltip-name {
+  font-weight: 600;
+}
+
+.q-globe__tooltip-value {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-globe-fade-enter-active,
+  .q-globe-fade-leave-active,
+  .q-globe__marker-pulse,
+  .q-globe__region {
+    transition: none;
+    animation: none;
   }
 }
 
@@ -14202,6 +14717,198 @@ a.q-breadcrumbs__el:hover {
    les enfants — jamais de trait après le dernier. */
 @media (prefers-reduced-motion: reduce) {
   .q-pki__progress-fill {
+    transition: none;
+  }
+}
+
+/* ===== QTrace — famille Trace (lignes d'agent : icône, titre, description) =====
+   Racine `.q-trace` (colonne, gap 8px) ; une ligne `.q-trace__line` = icône 16px + titre
+   tronqué + description (chiffres tabulaires). Un déclencheur (QTraceCollapsibleTrigger)
+   ou un lien qui enveloppe une ligne prend la largeur de son contenu et s'éclaircit au
+   survol. `data-status` : running (le titre scintille), error (rouge), pending (estompé). */
+.q-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.q-trace__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--muted-foreground);
+  transition: color 0.15s ease;
+}
+
+/* Un lien qui enveloppe une ligne : la largeur du contenu, pas celle de la colonne. */
+.q-trace a:has(> .q-trace__line) {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.q-trace a:has(> .q-trace__line):hover .q-trace__line,
+.q-trace a:has(> .q-trace__line):focus-visible .q-trace__line,
+.q-trace__trigger:hover .q-trace__line,
+.q-trace__trigger:focus-visible .q-trace__line {
+  color: var(--foreground);
+}
+
+.q-trace__line[data-status="error"],
+.q-trace__line[data-status="error"]:hover {
+  color: var(--negative);
+}
+
+.q-trace__line[data-status="pending"] {
+  opacity: 0.6;
+}
+
+/* — icône décorative (masquée aux lecteurs d'écran) — */
+.q-trace__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Un <q-icon> porte sa taille en style inline (24px par défaut) : l'emplacement la fixe. */
+.q-trace__icon > * {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* icône d'indicateur placée APRÈS le titre (chevron, flèche « nouvel onglet ») */
+.q-trace__title ~ .q-trace__icon {
+  margin-left: -4px;
+}
+
+.q-trace__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-trace__description {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* — ligne « en cours » : le titre scintille (balayage horizontal, texte en dégradé) — */
+@keyframes q-trace-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.q-trace__line[data-status="running"] .q-trace__title {
+  background-image: linear-gradient(
+    100deg,
+    currentColor calc(50% - (3ch + 40px)),
+    var(--foreground) 50%,
+    currentColor calc(50% + (3ch + 40px))
+  );
+  background-repeat: no-repeat;
+  background-size: calc(200% + 86px) 100%;
+  background-position: 0 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: q-trace-shimmer 2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-trace__line[data-status="running"] .q-trace__title {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* — QTraceCollapsible : déclencheur (ligne + chevron pivotant) et détail (filet à gauche) — */
+.q-trace__collapsible {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.q-trace__trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.q-trace__trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.q-trace__chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform 0.2s ease;
+}
+
+.q-trace__trigger--open .q-trace__chevron {
+  transform: rotate(90deg);
+}
+
+/* animation de hauteur mesurée (0 → hauteur du contenu), comme QCollapse */
+.q-trace__content {
+  overflow: hidden;
+  transition: height 0.2s ease;
+}
+
+.q-trace__content-inner {
+  margin: 8px 0 4px calc(8px - 1px);
+  padding: 0 4px 0 16px;
+  border-left: 1px solid var(--border);
+  color: var(--muted-foreground);
+  line-height: 1.6;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* imbrication : une file de tâches dans un détail de ligne garde son propre rythme */
+.q-trace__content-inner .q-trace,
+.q-trace--nested {
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-trace__content,
+  .q-trace__chevron {
     transition: none;
   }
 }

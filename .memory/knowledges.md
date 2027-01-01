@@ -2201,3 +2201,44 @@ et le composant ignore son défaut documenté.
 - Cas traités : QMap (dark/terrain/navigation/geolocate/scale/fullscreen), QSpreadsheet
   (autoPrefill/autoFormula), QBtnActions (flip), QCollapse (modelValue), QInputChat (attach),
   QChart (empty) + `useRadius`/`resolveRadius` (`radius: false` = non renseigné).
+
+### `alma iab` en arrière-plan : `requestAnimationFrame` est gelé (2027-01-01)
+
+Quand l'onglet du navigateur intégré passe à `document.visibilityState === "hidden"` (un autre
+onglet est au premier plan), les captures sortent **noires** ET `requestAnimationFrame` ne tourne
+plus : une animation (fly-to, etc.) ne produit aucun changement d'état observable. Pour tester
+un code animé dans cet état : `alma iab cdp "Emulation.setEmulatedMedia" '{"features":[{"name":
+"prefers-reduced-motion","value":"reduce"}]}'` (le code retombe alors en application immédiate),
+puis `await new Promise(r => setTimeout(r, 100))` dans un `alma iab eval` **async** avant de
+relire le DOM (Vue rend au tick suivant). Pour un rendu visuel : extraire le `<svg>` du HTML SSR
+et le convertir par `rsvg-convert -w 1000 -b '#141414' in.svg -o out.png` puis `Read` le PNG.
+
+### `normalizeLon` vs carte plate (2027-01-01)
+
+`normalizeLon(180)` renvoie `-180` (boucle du globe, `[-180, 180)`). Sur une **carte plate**,
+il faut **borner** la longitude (`Math.max(-180, Math.min(180, lon))`) et non la replier :
+sinon le bord droit du monde (x = +180) disparaît et l'emprise `flatBounds` sort fausse.
+Même leçon pour les bornes : `for (let lon = -180; lon <= 180; lon += 5)` accumule des
+flottants et rate 180 — préférer un index entier (`-180 + i * 5`).
+
+## QTrace / QTraceQueue — conventions de port des AI Elements — 2027-01-01
+
+`tag: knowledges` — `namespace: dnax.ui` — `filename: packages/ui/components/QTraceQueue.vue`
+
+- **Icône dans un emplacement dédié** : `<q-icon>` porte sa taille en **style inline** (24 px par
+  défaut) → un conteneur CSS ne peut pas la réduire sans `!important`. `.q-trace__icon > * { width:
+  16px !important; height: 16px !important }` : l'emplacement accepte `<q-icon>` ou `<svg>` brut et
+  impose 16 px. (À reprendre pour tout emplacement d'icône de trace / ligne.)
+- **Ligne = `<span>`** (pas un tabindex) ; l'actionnable est le déclencheur `<button>` ou un `<a>`
+  qui l'enveloppe — le hover/`focus-visible` du wrapper éclaircit la ligne (`.q-trace a:has(> .q-trace__line)`).
+- **Icône d'indicateur** = second `<q-trace-icon>` APRÈS le titre (chevron de lien, flèche
+  « nouvel onglet ») ; en CSS `.q-trace__title ~ .q-trace__icon { margin-left: -4px }`.
+- **`data-status`** sur la ligne (pas de classe par statut) : `error` → `--negative`, `pending` →
+  opacity .6, `running` → `.q-trace__title` en dégradé + `animation: q-trace-shimmer`.
+- **Repli** : hauteur mesurée (`scrollHeight`) comme `QCollapse`/`QAccordionContent`, contenu
+  toujours monté (pas de `v-if`), `height: auto` sur `transitionend`.
+- **File de tâches** : deux sections seulement (`pending` = non terminé, `in_progress` inclus ;
+  `completed`), l'ordre d'origine est conservé ; `streaming` ne change que le statut d'affichage
+  de la tâche en cours, jamais le statut métier.
+- **Plural français** : `traceCountLabel` accorde « terminé » → « terminés » au pluriel (le modèle
+  porte le singulier) ; `{n}` est le seul paramètre.

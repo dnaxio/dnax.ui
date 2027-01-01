@@ -1,22 +1,44 @@
 <script setup lang="ts">
 // Rapide démarrage : 3 étapes (installer, enregistrer le module, utiliser un composant).
+// Chaque extrait est coloré par **Shiki** (comme les blocs de code de la doc), au
+// **rendu serveur** : le HTML coloré part dans la charge utile, le navigateur n'exécute
+// jamais Shiki pour cette section.
 const steps = [
   {
     label: "Install",
     file: "Terminal",
+    lang: "bash",
     code: "bun add @dnax/ui\n# or: npm install @dnax/ui",
   },
   {
     label: "Register",
     file: "nuxt.config.ts",
+    lang: "ts",
     code: "export default defineNuxtConfig({\n  modules: [\"@dnax/ui\"],\n})",
   },
   {
     label: "Use",
     file: "app.vue",
+    lang: "vue",
     code: "<q-btn flat dense no-caps label=\"Hello\" />\n<q-dialog v-model=\"open\" />",
   },
 ]
+
+// `defaultColor: false` → Shiki émet des variables `--shiki-light` / `--shiki-dark` sur
+// chaque jeton ; la règle `.landing-code .shiki span` (assets/css/main.css) choisit
+// selon `.dark` — mêmes thèmes que les blocs de code de la doc.
+const { data: blocks } = await useAsyncData("landing-quickstart-code", async () => {
+  const { codeToHtml } = await import("shiki")
+  return Promise.all(
+    steps.map((step) =>
+      codeToHtml(step.code, {
+        lang: step.lang,
+        themes: { light: "github-light", dark: "github-dark" },
+        defaultColor: false,
+      }),
+    ),
+  )
+})
 </script>
 
 <template>
@@ -48,7 +70,10 @@ const steps = [
             <span class="text-sm font-semibold text-foreground">{{ step.label }}</span>
             <span class="ml-auto font-mono text-xs text-muted-foreground">{{ step.file }}</span>
           </div>
-          <pre class="flex-1 overflow-x-auto p-4 text-[13px] leading-relaxed text-foreground"><code>{{ step.code }}</code></pre>
+          <!-- `v-html` ne reçoit QUE du HTML échappé par Shiki ; sans lui (chargement en
+               cours), le code s'affiche en texte pur — jamais injecté comme HTML. -->
+          <div v-if="blocks?.[index]" class="landing-code min-w-0 flex-1 overflow-x-auto" v-html="blocks[index]" />
+          <pre v-else class="flex-1 overflow-x-auto p-4 text-[13px] leading-relaxed text-foreground"><code>{{ step.code }}</code></pre>
         </div>
       </div>
 

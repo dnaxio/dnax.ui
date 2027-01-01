@@ -118,3 +118,33 @@
 .dnax-demo-safe {
   width: 100%;
 }
+
+/* ─── Code des cartes « Quick start » de la landing ───────────────────────────
+   Shiki au rendu serveur (thèmes github-light / github-dark, `defaultColor: false` →
+   chaque jeton porte `--shiki-light` / `--shiki-dark`). Même double thème que les blocs
+   de code de la doc ; la surface reste celle de la carte (fond transparent). */
+.landing-code pre.shiki {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  background-color: transparent;
+  font-size: 13px;
+  line-height: 1.625;
+  color: var(--foreground);
+}
+
+.landing-code pre.shiki code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.landing-code pre.shiki .line {
+  display: inline;
+}
+
+.landing-code pre.shiki span {
+  color: var(--shiki-light);
+}
+
+html.dark .landing-code pre.shiki span {
+  color: var(--shiki-dark);
+}

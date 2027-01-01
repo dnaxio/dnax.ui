@@ -5484,3 +5484,203 @@ Contrat ajouté dans `styleTokens.test.ts`. Suite **1025 pass / 0 fail**.
 2,94 px) : seules les mesures **relatives** sont exploitables (ratio line-height 1,25 confirmé,
 `label-inside` = `def`, `dense+li` = `dense`, `filled+li` = 36 dans l'état non gonflé vu avant).
 Toutes les pages `/docs/components/*` → 200, 0 erreur dans le log. Dev arrêté.
+
+## Landing : les 3 cartes « Quick start » colorées par Shiki (2027-01-01 12:4x)
+
+Owner : « ce n'est pas coloré les syntaxes, tu peux utiliser shiki » (capture de la section
+« Three lines and you're in »).
+
+- **Cause** : `LandingQuickstart.vue` rendait `<pre><code>{{ step.code }}</code></pre>` en
+  texte brut — la doc (MDC/docd) est colorée par Shiki, mais pas ces 3 cartes.
+- **Correctif** : `useAsyncData("landing-quickstart-code", …)` → `codeToHtml(step.code, { lang,
+  themes: { light: "github-light", dark: "github-dark" }, defaultColor: false })` dans
+  `shiki` (import dynamique côté serveur → HTML coloré **au SSR**, aucun Shiki exécuté dans le
+  navigateur pour cette section). Langages : `bash` (Terminal), `ts` (nuxt.config.ts), `vue`
+  (app.vue). Rendu via `v-html="blocks[index]"` (HTML échappé par Shiki) avec repli
+  `<pre><code>{{ step.code }}</code></pre>` tant que le bloc n'est pas prêt.
+- **CSS** (`docui/app/assets/css/main.css`, bloc `.landing-code`) : `--shiki-light` /
+  `--shiki-dark` sur chaque jeton, bascule via `html.dark` ; `pre.shiki` transparent (la
+  surface reste celle de la carte), `p-4`, 13px, `line-height 1.625` ; `.line { display: inline }`.
+- **Vérif** : HTML SSR de `/` contient 3 `pre.shiki.shiki-themes github-light github-dark` +
+  7 `.line` ; en sombre un jeton → `rgb(225,228,232)` (`--shiki-dark`), en clair
+  `rgb(36,41,46)` (`--shiki-light`) ; `bun test docui/tests` 6 pass ; aucun avertissement
+  Shiki/hydratation dans le log dev. `docWidth ≤ innerWidth` (1662 ≤ 1668).
+  ⚠️ L'émulation mobile de `alma iab` ne reprend pas effet (innerWidth bloqué), pas de
+  vérif 390 — la grille est `grid-cols-1` et le code déjà en `overflow-x-auto`. Dev arrêté.
+
+## Landing : réduction de la page sous « Why Dnax UI » (2027-01-01 12:47)
+
+Owner : « Trop d'information sur la page accueil, merci de réduire après la section "Why Dnax UI —
+The API you know, built the modern way" ».
+
+Mesuré avant : page **8794 px** ; après « Why Dnax UI » **4173 px** (47 %) —
+Documentation 1091, Plugins 1282, Quick start 910, Footer/CTA 890.
+
+- **Section Documentation supprimée** (`::landing-families` retirée de `content/index.md`,
+  `LandingFamilies.vue` supprimé) : 9 cartes-liens redondantes avec la sidebar des docs —
+  **−1091 px**.
+- **`LandingPlugins.vue` compacté** : la grille de 10 cartes (icône + nom + description) devient
+  une **rangée de pastilles** (icône + nom, `rounded-full`), une seule ligne, plus de colonne
+  descriptive (le détail reste sur la page de chaque plugin) ; section centrée — 1282 → **631 px**.
+- **`LandingFooter.vue` compacté** : les 3 colonnes de liens (12 entrées) deviennent une seule
+  rangée de 5 liens dans la barre de pied de page à côté du copyright — 890 → **508 px**.
+- **Résultat** : page **8794 → 6672 px**, et sous « Why Dnax UI » **4173 → 2049 px (−51 %)**.
+  Sections restantes : hero, iso, stats, showcase, features, plugins, quickstart, footer.
+- Vérifs : `bun test docui/tests` 6 pass, `bun test packages/ui/lib` 1025 pass ; SSR de `/` → 8
+  sections, « Find your way around » absent, 10 pastilles de plugins, 6 `pre.shiki` ; log dev 0
+  erreur. ⚠️ Les captures `alma iab` sont sorties **noires** à partir de ce moment :
+  `document.visibilityState === 'hidden'` (un autre navigateur intégré, localhost:3001, est au
+  premier plan) — la page n'est plus peinte. Aucun rendu mobile/desktop vérifié à l'écran pour
+  ce lot. Dev arrêté.
+
+## QHeatmap : les configs bklit portées dans notre API (2027-01-01 13:0x)
+
+Owner : « Je veux des heatmap de ce genre et avec les config de https://bklit.com/docs/components/heatmap-chart
+adapté à la nôtre » (3 captures : grille annuelle, cases arrondies, légende Less→More, palette yellow
+et violet).
+
+- **Palettes** (`lib/heatmap.ts`) : `HEATMAP_COLOR_THEMES` gagne `yellow` (`#6d6137 #a08735 #caa82c #f5c910`)
+  et `violet` (`#363a67 #424690 #5254c5 #625ff8`) — valeurs **échantillonnées sur les captures**.
+- **Nouvelles props QHeatmap** (kebab-case, adaptées de bklit) : `level-colors` (5 niveaux
+  `[vide, 1…4]`, prioritaire sur `minimum-color`/`active-colors`), `gap`, `cell-size`,
+  `corner-radius`, `tick-filter` (`odd|even|all`), `label-format` (`full|initial`),
+  `row-opacity` (nombre ou tableau de 7), `inactive-opacity` (atténuation au survol, défaut 1),
+  `legend-variant` (`swatches|gradient`), `animate` (vague d'apparition, défaut true).
+- **Logique pure** : `heatmapPalette` accepte `levelColors` ; `heatmapWeekdayLabels(locale,
+  firstDayOfWeek, tickFilter, labelFormat)` (l'ancien booléen `everyOther` reste accepté) ;
+  `weekdayNarrowNames()` ajouté dans `lib/dateI18n.ts` pour les initiales.
+- **CSS** : `--q-heatmap-empty` sombre passé de 0.08 à **0.12** (lisibilité de référence) ;
+  `.q-heatmap__gradient` (5 cases + 4 gouttières) ; opacité de ligne en **variable**
+  `--q-heatmap-row-opacity` (jamais en `opacity` inline, sinon le survol ne peut pas la
+  multiplier) ; `:has(.q-heatmap__cell:hover) .q-heatmap__cell:not(:hover)` multiplie
+  `row × inactive` ; `@keyframes q-heatmap-in` en `backwards` (fill final écraserait le survol),
+  coupé par `prefers-reduced-motion`.
+- **Docs** : `4.components/heatmap.md` — thèmes yellow/violet, section **bklit-style options**,
+  tableau des props complété, ligne weekday labels. Démo `DnaxDemoHeatmap` : `demo="scales"`
+  + les 5 thèmes → 7.
+- Vérifs : `bun test packages/ui/lib` → **1035 pass / 0 fail** (dont 6 tests nouveaux sur
+  levelColors/tickFilter/labelFormat + 4 contrats CSS). Mesuré dans le navigateur intégré
+  (DOM, onglet en arrière-plan → captures noires) : thèmes yellow/violet rendus aux bonnes
+  couleurs, `corner-radius: 3`, `gap: 3`, `tick-filter="even"` + `label-format="initial"` →
+  `M|W|F|S`, dégradé 67 px (5×11 + 4×3), `row-opacity` → 106 cases à 0.35 (2 lignes × 53),
+  `scrollWidth 413 ≤ 419`. ⚠️ Le survol (`:has`) et l'animation n'ont pas pu être vus à
+  l'écran : la règle CSS est chargée, `document.visibilityState` reste `hidden` (un autre
+  onglet est au premier plan). Dev arrêté.
+
+## QChoropleth — carte choroplèthe SVG, GeoJSON ou TopoJSON (2027-01-01 13:1x)
+
+Owner : « avec ça aussi (bklit choropleth-chart) couplé à topojson ou on peut mettre nous-même les countries ».
+
+- **Nouveau composant `QChoropleth.vue`** (SVG pur → rendu **SSR**), logique pure dans
+  `lib/choropleth.ts` (aucune dépendance : TopoJSON décodé à la main).
+- **Données** : `FeatureCollection` GeoJSON, **topologie TopoJSON** (`object` choisit l'objet ;
+  décodage des arcs quantifiés `transform`, index négatif = arc inversé, jonction sautée) ou
+  tableau de features. `Polygon` / `MultiPolygon` seulement.
+- **Valeurs** : table `values` (clé = `properties[name-key]`, défaut `name`) ou propriété
+  `value-key` des features. Seuils par défaut = **min positif + bornes de quartiles**
+  (`quantile(i/4)`) — ⚠️ pas `quantile(1/4)` en premier : ça envoyait 25 % des régions
+  valorisées dans la couleur « vide ». `thresholds` pour les fixer.
+- **Couleurs** : même échelle que `QHeatmap` (`colorTheme`, `levelColors`, `minimumColor`) ;
+  `--q-choropleth-empty` en variable (0.12 en sombre). La couleur d'une région passe par un
+  **style inline** (`fill: …`), pas l'attribut `fill` : une règle de classe l'emporterait.
+- **Projection** : Mercator maison (lat bornée ±85.05°), `fitProjection` ajuste l'emprise au
+  cadre − `margin` ; `center` / `scale` imposés possibles. `geometryPath` : un sous-chemin par
+  anneau, `fill-rule: evenodd` (trous = lacs/enclaves).
+- **Antiméridien** : un anneau qui saute de ±180° (Russie, Fidji, Antarctique) est **déroulé**
+  (`unwrapRingLongitudes`) puis **recoupé au fuseau** (Sutherland–Hodgman, `clipRingLongitude`)
+  pour des décalages −360/0/+360 — sinon une traînée horizontale traverse la carte.
+  `ringCrossesAntimeridian` détecte le cas.
+- **Interactions** : infobulle (`#tooltip` slot), `faded-opacity` au survol des autres régions,
+  `@select { feature, key, name, value, level }`, `zoom` (molette + glisser, `zoom-min/max`),
+  `click-to-zoom` (vol vers la boîte de la région, second clic ou **Échap** = retour),
+  `graticule` (`step`), `markers` (`circle|triangle|square|diamond|pin`, `size` en unités du
+  viewBox, `pulse`, `show-label`), `legend` swatches, `loading`, `animate`.
+- **Démo docui** : `DnaxDemoChoropleth.vue` (`world` = `~/assets/geo/world-110m.json` importé
+  statiquement — ⚠️ un `useFetch("/geo/…")` dans `public/` renvoyait 404 en SSR ; `custom` =
+  FeatureCollection écrite à la main ; `markers`). Doc `4.components/choropleth.md` ; compteur
+  landing **162** composants.
+- **Vérifs** : `bun test packages/ui/lib` → **1080 pass / 0 fail** (42 tests choropleth + 3
+  contrats CSS) ; `bun test docui/tests` 6 pass ; `bun run build` docui OK (llms.txt contient la
+  page). Rendu contrôlé en convertissant les `<svg>` du SSR par `rsvg-convert` (l'onglet
+  `alma iab` reste `visibilityState: hidden` → captures noires) : traînées d'antiméridien
+  disparues, 4 niveaux répartis, marqueurs visibles. Zoom molette mesuré (scale 1.15), clic-zoom
+  mesuré (scale 8 puis Échap → retour), `scrollWidth 413 ≤ 419`. Dev arrêté.
+
+## QGlobe — globe orthographique + carte plate (2027-01-01 13:3x)
+
+Owner : « avec ça aussi (bklit globe-chart) » — après `QChoropleth`.
+
+- **Nouveau composant `QGlobe.vue`** (SVG pur, rendu **SSR**), logique pure dans
+  `lib/globe.ts` (~22 branches, 26 tests). Mêmes entrées que `QChoropleth` : GeoJSON,
+  TopoJSON (`object`) ou tableau de features — `lib/choropleth.ts` réutilisé (décodage des
+  arcs, palettes, seuils, `featureKeyOf`/`featureNameOf`/`featureValueOf`).
+- **Projection orthographique** : `globeVector(lon, lat, center)` → sphère unité, visible
+  si `z ≥ 0`. **Découpe à l'horizon** : anneaux rééchantillonnés (arc max 4°), coupés au
+  changement de signe de `z` (dichotomie sur l'arc de grand cercle), morceau refermé par un
+  arc de limbe (`A` SVG au rayon du globe). ⚠️ Réécrit une fois : la fusion fin/début dupliquait
+  un morceau lorsque l'anneau revient par le début de la liste.
+- **Vue plate** : 4 projections — `equirectangular` (défaut), `naturalEarth`, `equalEarth`,
+  `mercator` (latitude bornée ±85.05° pour Mercator seulement ; ⚠️ `normalizeLon` replit 180
+  en −180 → sur la carte plate on **borne** la longitude, sinon le bord droit du monde disparaît).
+  `flatFit` projette l'outline du monde dans le cadre − marge.
+- **Props** (kebab-case, adaptées de bklit) : `view` (`globe|flat`, contrôlable via
+  `@update:view`), `flat-projection`, `rotate` (centre `[lon, lat]`), `draggable`,
+  `auto-rotate` (deg/s), `globe-size` (0.9), `globe-offset`, `aspect-ratio`, `zoom` (molette
+  **coopérative** : Ctrl/⌘ ou déjà zoomé), `zoom-min/max`, `click-to-zoom` (vol vers la région,
+  Échap → retour), `graticule` (`step`), `markers` (`{ coordinates, label, value, size, color,
+  pulse, showLabel }`), `view-toggle` (sélecteur Globe / Carte), `zoom-controls` (+/−/reset),
+  `transition-duration`, `tooltip`, `show-color-indicator`, `loading`, `aria-label`.
+  Plus `color-theme`/`level-colors`/`minimum-color`/`thresholds`/`fill`/`stroke`/`stroke-width`/
+  `faded-opacity`/`name-key`/`value-key` — identiques à `QChoropleth`.
+- **CSS** : bloc `.q-globe*` (sphère, régions, graticule, marqueurs, surimpressions toggle/zoom,
+  infobulle, légende) + `.q-globe-fade-*` (Transition Vue globe ↔ carte). `--q-globe-transition`,
+  `--q-globe-faded-opacity`, `--q-globe-stroke`, `--q-globe-empty` (0.12 en sombre).
+- **Démo docui** : `DnaxDemoGlobe.vue` (`globe`, `morph`, `flat`, `markers`) ; doc
+  `4.components/globe.md` ; compteur landing **163** ; barrel : `QGlobe` (163 composants) +
+  exports `lib/globe` (28 fonctions, 7 types).
+- **Vérifs** : `bun test packages/ui/lib` → **1109 pass / 0 fail** (26 globe + 3 contrats CSS) ;
+  `bun test docui/tests` 6 pass ; `bun run build` OK (57,8 s) ; llms.txt contient la page.
+  Rendu contrôlé par `rsvg-convert` des `<svg>` SSR (captures `alma iab` noires, onglet en
+  arrière-plan) : globe (limbe propre, aucun débord), carte naturalEarth, marqueurs (5 visibles
+  + Tokyo masqué sur la face cachée). Mesuré dans le DOM : 4 démos à 177 régions / 4 niveaux,
+  `view-toggle` bascule bien en `--flat` (177 chemins), zoom bouton → `scale(1.5)`, glisser →
+  centre −10° → −23,6°, `scrollWidth ≤ innerWidth`. Dev arrêté.
+
+## QTrace + QTraceQueue — famille Trace et file de tâches d'agent (AI Elements) — 2027-01-01
+
+Port de `Trace` (shadcn-svelte) et du pattern **Queue** (`/docs/ai-elements/queue`) demandés par
+l'owner : « je veux ca aussi https://shadcn-svelte.com/docs/ai-elements/queue ».
+`tag: decisions` — `namespace: dnax.ui` — `filename: packages/ui/components/QTrace.vue` (et sœurs).
+
+- **Famille (8 composants)** : `QTrace` (racine, colonne gap 8px, style aussi les liens qui
+  enveloppent une ligne) · `QTraceLine` (`<span>`, **pas** de tabindex ; `status` → `data-status`
+  running | error | pending) · `QTraceIcon` (slot décoratif `aria-hidden`, normalise l'icône à
+  16 px) · `QTraceTitle` (tronqué, scintille quand la ligne court) · `QTraceDescription` (texte
+  secondaire, chiffres tabulaires, ne se tronque pas) · `QTraceCollapsible` (+ `Trigger`,
+  `Content`). Noms de classes : `.q-trace*` → `main.css` (bloc en fin de feuille).
+- **QTraceQueue** (pattern, pas un composant shadcn d'origine) : `todos` (`{ content, status?:
+  pending|in_progress|completed, description? }` ou simple chaîne), `streaming`, `texts`,
+  `default-open` (true). Deux sections `QTraceCollapsible` — « à faire » = tout ce qui n'est pas
+  terminé (in_progress compris), « terminées » ; section vide non rendue. Tâche avec
+  `description` → ligne repliable ; sans → simple ligne. `running` uniquement si `streaming`
+  (`traceTodoLineStatus`).
+- **Logique pure** `packages/ui/lib/trace.ts` (17 tests dans `lib/trace.test.ts`, dont les
+  contrats CSS) : `normalizeTodos`, `splitTodos`, `traceTodoLineStatus`, `traceTodoIcon`,
+  `TRACE_TODO_ICONS` / `TRACE_SECTION_ICONS`, `TRACE_QUEUE_I18N` (en `{n} to do` / `{n} completed`
+  ; fr `{n} à faire` / `{n} terminé` accordé en `terminés` au pluriel), `traceQueueTexts`,
+  `traceCountLabel`. Exportés par le barrel (bloc manuel) + types.
+- **Icônes** ajoutées à `lib/icons.ts` : `circle`, `circleDot`, `listTodo`, `listChecks` ;
+  `bun scripts/gen-icon-set.ts --out ./lib/iconSet.ts --src ./components --src ./lib` →
+  90 icônes + 4 alias.
+- **Shimmer** : CSS pur (`background-clip: text` + balayage `q-trace-shimmer` 2s), coupé sous
+  `prefers-reduced-motion` (le titre reprend `currentColor`).
+- **Docs / démos** : `docui/content/docs/4.components/trace.md` (famille, 5 démos) +
+  `queue.md` (pattern, 2 démos) ; `DnaxDemoTrace.vue` (`basic|status|description|collapsible|link`),
+  `DnaxDemoQueue.vue` (`queue|streaming`, rejeu automatique au montage en streaming).
+  llms.txt est **généré** par nuxt-llms depuis content/dev : `/llms.txt` sert déjà Trace et Queue
+  (pas de fichier à éditer à la main dans ce dépôt).
+- **Vérifs** (sans navigateur, règle projet) : `bun test packages/ui/lib` → **1126 pass / 0 fail** ;
+  SFC compilés via `@vue/compiler-sfc` (11 fichiers OK) ; docui dev : `/docs/components/trace` et
+  `/docs/components/queue` 200, démos rendues au SSR (`q-trace__line` ×32, `data-status` running /
+  error / pending, `3 to do` / `1 completed`), ids ARIA uniques (`useId()`), CSS servi contient
+  `.q-trace__*` + `q-trace-shimmer`, 0 erreur dans le log dev. Dev arrêté.

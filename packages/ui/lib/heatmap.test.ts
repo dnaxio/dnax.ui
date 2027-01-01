@@ -372,3 +372,50 @@ describe("intégrité des thèmes", () => {
 
 // (garde un `DAY` utilisé pour d'éventuels calculs de plage)
 void DAY
+
+describe("nouvelles options (config bklit adaptée)", () => {
+  it("levelColors : 5 entrées [vide, niveau 1 … 4], prioritaire sur minimumColor/activeColors", () => {
+    const p = heatmapPalette({
+      colorTheme: "red",
+      activeColors: ["#111", "#222"],
+      minimumColor: "#eee",
+      levelColors: ["#000", "#111", "#222", "#333", "#444"],
+    })
+    expect(p).toEqual({ empty: "#000", active: ["#111", "#222", "#333", "#444"] })
+  })
+
+  it("levelColors incomplet (< 5) → ignoré, repli sur le thème", () => {
+    const p = heatmapPalette({ colorTheme: "blue", levelColors: ["#000", "#111"] })
+    expect(p.active).toEqual([...HEATMAP_COLOR_THEMES.blue])
+    expect("empty" in p).toBe(false)
+  })
+
+  it("thèmes yellow et violet (4 paliers distincts)", () => {
+    for (const name of ["yellow", "violet"] as const) {
+      expect(HEATMAP_COLOR_THEMES[name]).toHaveLength(4)
+      expect(new Set(HEATMAP_COLOR_THEMES[name]).size).toBe(4)
+    }
+  })
+
+  it("buildHeatmap passe levelColors à la palette et colore les cases", () => {
+    const layout = buildHeatmap([{ timestamp: day(2026, 1, 5), value: 0 }, { timestamp: day(2026, 1, 6), value: 10 }], {
+      levelColors: ["#eee", "#a", "#b", "#c", "#d"],
+    })
+    expect(layout.palette.empty).toBe("#eee")
+    expect(layout.cells.find((c) => c.value === 0)!.color).toBe("#eee")
+    expect(layout.cells.find((c) => c.value === 10)!.color).toBe("#d")
+  })
+
+  it("tickFilter : odd (défaut), even, all", () => {
+    const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].slice(0, 7)
+    expect(heatmapWeekdayLabels("en-US", 1, "odd").filter(Boolean)).toEqual(["Tue", "Thu", "Sat"])
+    expect(heatmapWeekdayLabels("en-US", 1, "even").filter(Boolean)).toEqual(["Mon", "Wed", "Fri", "Sun"])
+    expect(heatmapWeekdayLabels("en-US", 1, "all").filter(Boolean)).toEqual(names)
+    expect(heatmapWeekdayLabels("en-US", 1)).toEqual(heatmapWeekdayLabels("en-US", 1, "odd"))
+  })
+
+  it("labelFormat : initial → une lettre", () => {
+    expect(heatmapWeekdayLabels("en-US", 1, "all", "initial")).toEqual(["M", "T", "W", "T", "F", "S", "S"])
+    expect(heatmapWeekdayLabels("en-US", 1, "odd", "initial")).toEqual([null, "T", null, "T", null, "S", null])
+  })
+})

@@ -4,7 +4,7 @@
 // de jours, texte d'infobulle.
 // Pur (aucun DOM) → testable hors navigateur, comme `lib/sectionRail.ts`.
 import type { QAppLang } from "./config"
-import { monthShortNames, weekdayShortNames } from "./dateI18n"
+import { monthShortNames, weekdayNarrowNames, weekdayShortNames } from "./dateI18n"
 
 /** Un point de données : un jour (timestamp) et sa valeur (null = pas de donnée) */
 export interface HeatmapDataItem {
@@ -19,6 +19,10 @@ export const HEATMAP_COLOR_THEMES = {
   orange: ["#fed7aa", "#fb923c", "#ea580c", "#c2410c"],
   purple: ["#e9d5ff", "#c084fc", "#9333ea", "#7c3aed"],
   red: ["#fecaca", "#f87171", "#dc2626", "#b91c1c"],
+  /** Doré (façon « Chart scale ») — paliers 1 → 4 du plus sombre au plus vif */
+  yellow: ["#6d6137", "#a08735", "#caa82c", "#f5c910"],
+  /** Violet-indigo */
+  violet: ["#363a67", "#424690", "#5254c5", "#625ff8"],
 } as const
 
 export type HeatmapColorTheme = keyof typeof HEATMAP_COLOR_THEMES
@@ -31,16 +35,26 @@ export interface HeatmapPalette {
 }
 
 export interface HeatmapPaletteOptions {
-  /** Thème intégré : green (défaut) | blue | orange | purple | red */
+  /** Thème intégré : green (défaut) | blue | orange | purple | red | yellow | violet */
   colorTheme?: HeatmapColorTheme
   /** Couleurs de paliers explicites (prioritaires sur `colorTheme`) */
   activeColors?: readonly string[]
   /** Couleur des jours à 0 / sans valeur (prioritaire sur le défaut CSS) */
   minimumColor?: string
+  /**
+   * Les **5 niveaux** d'un coup : `[vide, niveau 1 … niveau 4]` — prioritaire sur
+   * `minimumColor` et `activeColors` (équivalent de `levelColors` de bklit).
+   */
+  levelColors?: readonly string[]
 }
 
 /** Palettes résolues : `active` = thème ou couleurs explicites, `empty` = minimumColor. */
 export function heatmapPalette(options: HeatmapPaletteOptions = {}): HeatmapPalette {
+  const levels = (options.levelColors ?? []).map((c) => String(c).trim())
+  if (levels.length >= 5) {
+    const [empty, ...active] = levels
+    return empty ? { empty, active } : { active }
+  }
   const active =
     options.activeColors && options.activeColors.length > 0
       ? options.activeColors.map((c) => String(c)).filter(Boolean)
@@ -322,18 +336,38 @@ export function heatmapLoadingMonthLabels(locale: string): HeatmapMonthLabel[] {
   })
 }
 
+/** Quelles lignes de la grille reçoivent un libellé de jour. */
+export type HeatmapTickFilter = "all" | "odd" | "even"
+
+/** Forme du libellé de jour : complet (`Mon`) ou initiale (`M`). */
+export type HeatmapLabelFormat = "full" | "initial"
+
 /**
- * Libellés des jours (une ligne sur deux par défaut : lignes 1, 3, 5 — comme
- * GitHub/Naive). Index 0 = premier jour de la semaine selon `firstDayOfWeek`.
+ * Libellés des jours. Index 0 = premier jour de la semaine selon `firstDayOfWeek` ;
  * `null` = pas de libellé pour cette ligne.
+ *
+ * - `tickFilter` : `odd` (défaut — lignes 1, 3, 5, comme GitHub/Naive), `even`
+ *   (lignes 0, 2, 4) ou `all` (les sept). L'ancien booléen `everyOther` reste
+ *   accepté : `true` → `odd`, `false` → `all`.
+ * - `labelFormat` : `full` (`Mon`) ou `initial` (`M`).
  */
 export function heatmapWeekdayLabels(
   locale: string,
   firstDayOfWeek = 1,
-  everyOther = true,
+  tickFilter: HeatmapTickFilter | boolean = "odd",
+  labelFormat: HeatmapLabelFormat = "full",
 ): (string | null)[] {
-  const names = weekdayShortNames(locale, firstDayOfWeek)
-  return names.map((name, i) => (everyOther && i % 2 === 0 ? null : name))
+  const filter: HeatmapTickFilter =
+    tickFilter === true ? "odd" : tickFilter === false ? "all" : tickFilter
+  const names =
+    labelFormat === "initial"
+      ? weekdayNarrowNames(locale, firstDayOfWeek)
+      : weekdayShortNames(locale, firstDayOfWeek)
+  return names.map((name, i) => {
+    if (filter === "all") return name
+    if (filter === "odd") return i % 2 === 0 ? null : name
+    return i % 2 === 1 ? null : name
+  })
 }
 
 /** Libellés d'interface (indicateur de couleur, total). */

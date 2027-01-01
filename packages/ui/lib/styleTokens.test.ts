@@ -837,3 +837,94 @@ describe("QMap / champs : le texte du contrôle ne suit pas le line-height de la
     expect(control!).toContain("line-height: 1.25;")
   })
 })
+
+describe("QHeatmap — options bklit (survol, opacité de ligne, légende)", () => {
+  it("l'opacité de ligne passe par une variable pour que le survol la multiplie", () => {
+    const block = blockAfter(css, ".q-heatmap__grid:has(.q-heatmap__cell:hover)")
+    expect(block).toBeDefined()
+    expect(block!).toContain("--q-heatmap-row-opacity")
+    expect(block!).toContain("--q-heatmap-inactive-opacity")
+    expect(block!).toContain("calc(")
+  })
+
+  it("la case lit `--q-heatmap-row-opacity` (pas d'opacity inline qui écraserait le survol)", async () => {
+    const sfc = await Bun.file(new URL("../components/QHeatmap.vue", import.meta.url)).text()
+    const cellStyle = blockAfter(sfc, "const cellStyle = (cell: HeatmapCell)")
+    expect(cellStyle).toBeDefined()
+    expect(cellStyle!).toContain('style["--q-heatmap-row-opacity"]')
+    expect(cellStyle!).not.toContain("style.opacity =")
+  })
+
+  it("la légende dégradée existe et mesure 5 cases + 4 gouttières", () => {
+    const block = blockAfter(css, ".q-heatmap__gradient {")
+    expect(block).toBeDefined()
+    expect(block!).toContain("calc(var(--q-heatmap-cell) * 5")
+  })
+
+  it("l'animation d'apparition utilise `backwards` (le survol reste maître après)", () => {
+    const block = blockAfter(css, ".q-heatmap__cell[style*=\"--q-heatmap-delay\"] {")
+    expect(block).toBeDefined()
+    expect(block!).toContain("backwards")
+    expect(block!).not.toContain("both")
+  })
+})
+
+describe("QChoropleth — carte choroplèthe", () => {
+  it("les classes du composant sont stylées (régions, graticule, marqueurs, tooltip)", () => {
+    const selectors = [
+      ".q-choropleth__svg",
+      ".q-choropleth__region",
+      ".q-choropleth__graticule",
+      ".q-choropleth__marker-shape",
+      ".q-choropleth__marker-pulse",
+      ".q-choropleth__tooltip",
+      ".q-choropleth__indicator",
+    ]
+    for (const selector of selectors) expect({ selector, present: css.includes(selector) }).toEqual({ selector, present: true })
+  })
+
+  it("l'atténuation au survol lit `--q-choropleth-faded-opacity` (pas une valeur en dur)", () => {
+    const block = blockAfter(css, ".q-choropleth__regions:hover .q-choropleth__region:not(:hover)")
+    expect(block).toBeDefined()
+    expect(block!).toContain("var(--q-choropleth-faded-opacity")
+  })
+
+  it("le composant pose les classes attendues et lit la prop `faded-opacity`", async () => {
+    const vue = await Bun.file(new URL("../components/QChoropleth.vue", import.meta.url)).text()
+    for (const cls of ["q-choropleth__region", "q-choropleth__graticule", "q-choropleth__markers", "q-choropleth__tooltip"]) {
+      expect({ cls, present: vue.includes(cls) }).toEqual({ cls, present: true })
+    }
+    expect(vue).toContain("--q-choropleth-faded-opacity")
+  })
+})
+
+describe("QGlobe — globe orthographique + carte plate", () => {
+  it("les classes du composant sont stylées", () => {
+    const selectors = [
+      ".q-globe__svg",
+      ".q-globe__sphere",
+      ".q-globe__region",
+      ".q-globe__graticule",
+      ".q-globe__marker-dot",
+      ".q-globe__marker-pulse",
+      ".q-globe__tooltip",
+      ".q-globe__toggle",
+      ".q-globe__zoom",
+    ]
+    for (const selector of selectors) expect({ selector, present: css.includes(selector) }).toEqual({ selector, present: true })
+  })
+
+  it("la caméra zoome autour du centre du cadre", async () => {
+    const src = await Bun.file(new URL("../lib/globe.ts", import.meta.url)).text()
+    expect(src).toContain("translate(${round2(cx + px)} ${round2(cy + py)}) scale(${round2(k)})")
+  })
+
+  it("le composant pose les classes attendues et le fondu globe ↔ carte", async () => {
+    const vue = await Bun.file(new URL("../components/QGlobe.vue", import.meta.url)).text()
+    for (const cls of ["q-globe__regions", "q-globe__markers", "q-globe__toggle", "q-globe__zoom"]) {
+      expect({ cls, present: vue.includes(cls) }).toEqual({ cls, present: true })
+    }
+    expect(vue).toContain("q-globe-fade")
+    expect(css).toContain(".q-globe-fade-enter-active")
+  })
+})

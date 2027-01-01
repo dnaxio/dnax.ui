@@ -38,6 +38,7 @@ export { default as QCarouselNav } from "./components/QCarouselNav.vue"
 export { default as QChart } from "./components/QChart.vue"
 export { default as QCheckbox } from "./components/QCheckbox.vue"
 export { default as QChip } from "./components/QChip.vue"
+export { default as QChoropleth } from "./components/QChoropleth.vue"
 export { default as QCircularProgress } from "./components/QCircularProgress.vue"
 export { default as QCol } from "./components/QCol.vue"
 export { default as QCollapse } from "./components/QCollapse.vue"
@@ -60,6 +61,7 @@ export { default as QFileFormat } from "./components/QFileFormat.vue"
 export { default as QFilePicker } from "./components/QFilePicker.vue"
 export { default as QFooter } from "./components/QFooter.vue"
 export { default as QGallery } from "./components/QGallery.vue"
+export { default as QGlobe } from "./components/QGlobe.vue"
 export { default as QGrid } from "./components/QGrid.vue"
 export { default as QGridItem } from "./components/QGridItem.vue"
 export { default as QHeader } from "./components/QHeader.vue"
@@ -157,6 +159,15 @@ export { default as QTimeline } from "./components/QTimeline.vue"
 export { default as QTimelineEntry } from "./components/QTimelineEntry.vue"
 export { default as QToolbar } from "./components/QToolbar.vue"
 export { default as QTooltip } from "./components/QTooltip.vue"
+export { default as QTrace } from "./components/QTrace.vue"
+export { default as QTraceCollapsible } from "./components/QTraceCollapsible.vue"
+export { default as QTraceCollapsibleContent } from "./components/QTraceCollapsibleContent.vue"
+export { default as QTraceCollapsibleTrigger } from "./components/QTraceCollapsibleTrigger.vue"
+export { default as QTraceDescription } from "./components/QTraceDescription.vue"
+export { default as QTraceIcon } from "./components/QTraceIcon.vue"
+export { default as QTraceLine } from "./components/QTraceLine.vue"
+export { default as QTraceQueue } from "./components/QTraceQueue.vue"
+export { default as QTraceTitle } from "./components/QTraceTitle.vue"
 export { default as QUploader } from "./components/QUploader.vue"
 export { default as QVirtualScroll } from "./components/QVirtualScroll.vue"
 
@@ -321,6 +332,8 @@ export {
 export type {
   HeatmapDataItem,
   HeatmapColorTheme,
+  HeatmapTickFilter,
+  HeatmapLabelFormat,
   HeatmapPalette,
   HeatmapPaletteOptions,
   HeatmapCompleteOptions,
@@ -330,6 +343,92 @@ export type {
   HeatmapMonthLabel,
   HeatmapLabels,
 } from "./lib/heatmap"
+export {
+  GLOBE_DEFAULT_CENTER,
+  GLOBE_FLAT_PROJECTIONS,
+  GLOBE_MAX_ARC,
+  angularDistance,
+  cameraTransform,
+  clampLat,
+  dragRotation,
+  flatBounds,
+  flatFit,
+  flatGeometryPath,
+  flatGraticulePaths,
+  flatProject,
+  flatRaw,
+  globeFrame,
+  globeGeometryBox,
+  globeGeometryPath,
+  globeGraticulePaths,
+  globeMarkerPosition,
+  globeProject,
+  globeToFrame,
+  globeVector,
+  graticuleLines,
+  horizonCrossing,
+  isVisible,
+  normalizeLon,
+  resampleArc,
+  zoomAroundCenter,
+} from "./lib/globe"
+export type {
+  GlobeCenter,
+  GlobeFlatProjection,
+  GlobeFlatFit,
+  GlobeFrame,
+  GlobeRun,
+  GlobeVector,
+  GlobeView,
+} from "./lib/globe"
+export {
+  CHOROPLETH_MARKER_SHAPES,
+  MERCATOR_LIMIT,
+  WORLD_BOUNDS,
+  aspectRatioValue,
+  choroplethBounds,
+  choroplethColor,
+  choroplethFeatures,
+  choroplethLevel,
+  choroplethMarkerPath,
+  choroplethMarkerShape,
+  choroplethPalette,
+  choroplethThresholds,
+  decodeTopologyArcs,
+  featureKeyOf,
+  featureNameOf,
+  featureValueOf,
+  fitProjection,
+  geometryBounds,
+  geometryBox,
+  geometryPath,
+  graticulePaths,
+  graticuleSegments,
+  isChoroplethFeatureCollection,
+  isChoroplethTopology,
+  mercatorPoint,
+  quantileOf,
+  topologyFeatures,
+} from "./lib/choropleth"
+export type {
+  ChoroplethBounds,
+  ChoroplethColorTheme,
+  ChoroplethFeature,
+  ChoroplethFeatureCollection,
+  ChoroplethGeometry,
+  ChoroplethInput,
+  ChoroplethMargin,
+  ChoroplethMarker,
+  ChoroplethMarkerShape,
+  ChoroplethOptions,
+  ChoroplethPalette,
+  ChoroplethPosition,
+  ChoroplethProjection,
+  ChoroplethProjectionOptions,
+  ChoroplethTopoGeometry,
+  ChoroplethTopology,
+  ChoroplethValueOptions,
+} from "./lib/choropleth"
 export {
   kpiTrendState,
   kpiLabels,
@@ -460,3 +559,15 @@ export {
 export type { MarkerIconData, MarkerMarkupInput, QMapMarkerColors } from "./lib/mapMarker"
 export { QMAP_MARK_SHAPES, isMapMarkShape } from "./lib/map"
 export type { QMapMarkShape } from "./lib/map"
+export {
+  TRACE_QUEUE_I18N,
+  TRACE_SECTION_ICONS,
+  TRACE_TODO_ICONS,
+  normalizeTodos,
+  splitTodos,
+  traceCountLabel,
+  traceQueueTexts,
+  traceTodoIcon,
+  traceTodoLineStatus,
+} from "./lib/trace"
+export type { TraceLineStatus, TraceQueueTexts, TraceTodo, TraceTodoEntry, TraceTodoStatus } from "./lib/trace"

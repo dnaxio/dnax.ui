@@ -1,37 +1,16 @@
 <script setup lang="ts">
-// CTA finale + pied de page de la landing.
-// La version recopie `packages/ui/package.json` (même règle que le badge du hero).
-const version = "v0.1.3"
+// CTA finale + pied de page de la landing, réduits au minimum : la version recopie
+// `packages/ui/package.json` (même règle que le badge du hero), et le plan du site vit
+// dans la documentation (sidebar) plutôt qu'en trois colonnes de liens ici.
+const version = "v0.1.4"
 const year = new Date().getFullYear()
 
-const columns = [
-  {
-    title: "Docs",
-    links: [
-      { label: "Installation", href: "/docs/getting-started/installation" },
-      { label: "Setup & theming", href: "/docs/getting-started/setup" },
-      { label: "Components", href: "/docs/components/btn" },
-      { label: "Layouts", href: "/docs/layouts/app-layout" },
-    ],
-  },
-  {
-    title: "Reference",
-    links: [
-      { label: "Charts", href: "/docs/charts" },
-      { label: "Maps", href: "/docs/maps" },
-      { label: "Plugins", href: "/docs/plugins/dialog" },
-      { label: "Directives", href: "/docs/directives/close" },
-    ],
-  },
-  {
-    title: "More",
-    links: [
-      { label: "Styles — grid", href: "/docs/styles/grid" },
-      { label: "Notify", href: "/docs/plugins/notify" },
-      { label: "Data grid", href: "/docs/components/data-grid" },
-      { label: "Spreadsheet", href: "/docs/components/spreadsheet" },
-    ],
-  },
+const links = [
+  { label: "Installation", href: "/docs/getting-started/installation" },
+  { label: "Components", href: "/docs/components/btn" },
+  { label: "Charts", href: "/docs/charts" },
+  { label: "Maps", href: "/docs/maps" },
+  { label: "Plugins", href: "/docs/plugins/dialog" },
 ]
 </script>
 
@@ -44,7 +23,7 @@ const columns = [
             Start building with Dnax UI
           </h2>
           <p class="mt-2 text-muted-foreground">
-            161 components, 19 chart marks and a complete set of <code class="font-mono text-sm">$q</code>
+            163 components, 20 chart marks and a complete set of <code class="font-mono text-sm">$q</code>
             plugins — all themed from one place.
           </p>
         </div>
@@ -66,30 +45,26 @@ const columns = [
         </div>
       </div>
 
-      <div class="mt-14 grid grid-cols-1 gap-10 border-t border-border/60 pt-10 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <NuxtLink to="/" class="text-sm font-semibold text-foreground">Dnax UI</NuxtLink>
-          <p class="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
-            A Vue 3 design system with a Quasar-style API, built with shadcn-vue techniques.
-          </p>
-          <p class="mt-4 font-mono text-xs text-muted-foreground">{{ version }}</p>
-        </div>
-        <div v-for="column in columns" :key="column.title">
-          <p class="text-xs font-semibold tracking-wide text-foreground uppercase">{{ column.title }}</p>
-          <ul class="mt-3 space-y-2">
-            <li v-for="link in column.links" :key="link.href">
-              <NuxtLink
-                :to="link.href"
-                class="text-sm text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {{ link.label }}
-              </NuxtLink>
-            </li>
-          </ul>
-        </div>
+      <div
+        class="mt-12 flex flex-col gap-4 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="font-semibold text-foreground">Dnax UI</span>
+          <span class="font-mono">{{ version }}</span>
+          <span class="hidden sm:inline">·</span>
+          <span>© {{ year }} — all rights reserved.</span>
+        </p>
+        <nav class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <NuxtLink
+            v-for="link in links"
+            :key="link.href"
+            :to="link.href"
+            class="transition-colors hover:text-foreground"
+          >
+            {{ link.label }}
+          </NuxtLink>
+        </nav>
       </div>
-
-      <p class="mt-10 text-xs text-muted-foreground">© {{ year }} Dnax UI — all rights reserved.</p>
     </UiContainer>
   </section>
 </template>

@@ -2012,3 +2012,43 @@ version. Il est resté à `v0.0.35` après le bump du paquet.
 
 **Règle** : à chaque bump de `packages/ui/package.json`, mettre à jour
 `docui/content/index.md` (`badge.label`). Un commentaire le rappelle dans le frontmatter.
+
+⚠️ **Trois endroits**, pas un : `content/index.md` (`badge.label`), `LandingFooter.vue`
+(`const version = "v0.1.x"`) et `LandingStats.vue` / `LandingFooter.vue` pour les compteurs
+(`163 components`, `20 chart marks`). Le 01/01/2027 le paquet était en `0.1.4` mais le badge
+et le footer disaient encore `v0.1.3`, et le compteur de marks `19` alors que `MARK_OPTIONS`
+en compte **20** (`area` inclus) — les trois corrigés.
+
+## Découpe à l'horizon d'un anneau fermé (2027-01-01)
+
+`clipVectorsToHorizon(vecs, frame, closed)` : les morceaux visibles d'un anneau sont collectés
+dans l'ordre des segments ; si l'anneau « traverse » la fin de la liste (visible au premier ET
+au dernier point), le morceau de tête et celui de queue doivent être **recollés** (on retire
+le premier point du morceau de tête, déjà extrémité du morceau de queue). Sans cette fusion,
+le même fragment apparaît deux fois et le chemin SVG contient une boucle croisée. Test :
+`globe.test.ts` → « un anneau à cheval sur l'horizon est découpé et refermé par un arc de limbe ».
+
+⚠️ Un anneau dont **tous** les points sont visibles mais dont les arêtes passent par le pôle
+(arc de grand cercle) peut être entièrement caché : le rééchantillonnage à 4° évite de rater
+l'horizon, mais un « grand anneau » de test doit rester réaliste (lon 70→110 et non -100→100).
+
+## `\b` JS est ASCII — `terminé\b` ne matche jamais après un accent — 2027-01-01
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/lib/trace.ts`
+
+`\b` en JavaScript repose sur `\w` (ASCII) : avec « 3 terminé » en fin de chaîne, `é` n'est pas un
+caractère de mot, donc il n'y a **aucune** frontière après lui → `/\bterminé\b/` échoue en silence
+et le pluriel français ne s'applique pas. Utiliser un lookahead de lettres :
+`/terminé(?![a-zà-ÿ])/`. Vrai pour tout libellé i18n accentué (à faire, terminé, créé…).
+
+## Ids ARIA : jamais un compteur dans `<script setup>` ni au niveau module — 2027-01-01
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/components/QTraceCollapsible.vue`
+
+- `let seq = 0` dans `<script setup>` est **recréé à chaque instance** → toutes les instances
+  reçoivent le même id (vu au rendu SSR de la page Trace : `id="q-trace-0-trigger"` ×3,
+  `aria-controls` pointant sur le mauvais contenu).
+- Un compteur au niveau module règle l'unicité côté client mais **diverge entre serveur et
+  client** → mismatch d'hydratation.
+- Bon outil : **`useId()` de Vue 3.5** (`import { useId } from "vue"`), stable au SSR **et** à
+  l'hydratation (déjà utilisé par `QSectionRail`). Vérifier `id="…-trigger"` uniques sur la page.

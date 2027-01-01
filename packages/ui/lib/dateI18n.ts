@@ -90,6 +90,17 @@ export function weekdayShortNames(locale: string, firstDayOfWeek = 1): string[] 
   return Array.from({ length: 7 }, (_, i) => names[(start + i) % 7]!)
 }
 
+/**
+ * Initiales des jours de la semaine, en commençant par `firstDayOfWeek`
+ * (0 = dimanche, 1 = lundi) — `L M M J V S D` en français, `M T W T F S S` en anglais.
+ */
+export function weekdayNarrowNames(locale: string, firstDayOfWeek = 1): string[] {
+  const fmt = new Intl.DateTimeFormat(locale, { weekday: "narrow" })
+  const names = Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2024, 0, 7 + i)))
+  const start = ((firstDayOfWeek % 7) + 7) % 7
+  return Array.from({ length: 7 }, (_, i) => names[(start + i) % 7]!)
+}
+
 /** Mois abrégés, dans l'ordre de l'année (`Janv.` / `Jan`). */
 export function monthShortNames(locale: string): string[] {
   const fmt = new Intl.DateTimeFormat(locale, { month: "short" })
