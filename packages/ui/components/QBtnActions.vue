@@ -218,7 +218,14 @@ const placePanel = () => {
   triggerWidth.value = rect.width
   // Panneau monté → on mesure sa taille réelle (sinon on garde la dernière connue)
   if (panelEl.value) {
-    panelSize.value = { width: panelEl.value.offsetWidth, height: panelEl.value.offsetHeight }
+    // `scrollHeight` : la vraie hauteur du contenu, même quand le panneau a déjà été borné
+    // par un `max-height` calculé avant sa montée (1er `placePanel()` sans élément) — sinon la
+    // mesure reste bloquée sur la hauteur tronquée, `pickSide` croit que le menu tient en bas
+    // et la bascule haut/bas ne se déclenche jamais (menu de 48 px pour un écran de 900).
+    panelSize.value = {
+      width: panelEl.value.offsetWidth,
+      height: Math.max(panelEl.value.offsetHeight, panelEl.value.scrollHeight),
+    }
   }
 
   const [mainRaw, alt] = placement.value.split("-") as [

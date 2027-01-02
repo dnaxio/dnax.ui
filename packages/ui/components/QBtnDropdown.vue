@@ -100,6 +100,10 @@ const props = withDefaults(defineProps<Props>(), {
   align: "right",
   offset: 4,
   menuWidth: "220px",
+  // ⚠️ Sans default, Vue caste un prop booléen absent en `false` : `flip` était donc
+  // toujours désactivé (le menu restait en bas même sans place et se retrouvait borné à
+  // quelques pixels). QBtnActions documente « défaut true » — QBtnDropdown doit suivre.
+  flip: true,
 })
 
 const emit = defineEmits<{

@@ -2052,3 +2052,112 @@ et le pluriel français ne s'applique pas. Utiliser un lookahead de lettres :
   client** → mismatch d'hydratation.
 - Bon outil : **`useId()` de Vue 3.5** (`import { useId } from "vue"`), stable au SSR **et** à
   l'hydratation (déjà utilisé par `QSectionRail`). Vérifier `id="…-trigger"` uniques sur la page.
+
+## QBtnDropdown : `flip` sans défaut → booléen casté `false`, le menu ne bascule jamais — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/components/QBtnDropdown.vue`
+
+`QBtnDropdown` relaie `:flip="flip"` à `QBtnActions` **sans** `withDefaults({ flip: true })` : en Vue, un
+prop booléen déclaré (`flip?: boolean`) et absent vaut `false` (pas `undefined`). Résultat : `props.flip !==
+false` toujours faux → `pickSide` garde le côté demandé, et `maxHeightFor(bottom)` borne le panneau à
+l'espace visible en bas. Un menu ouvert depuis le bas de la fenêtre (composer, chat latéral) se réduit à
+20–48 px : on ne voit qu'une ligne ou deux. Même défaut dans `QBtnActions` — mais là `flip: true` était
+écrit dans `withDefaults` ; `QBtnDropdown` l'avait oublié.
+
+Correctif : `flip: true` dans le `withDefaults` de `QBtnDropdown`. Garde-fou : `booleanProps.test.ts` →
+« QBtnDropdown relaie flip, `flip: true` explicite ». Mesure avant/après (fenêtre 900 px, 9 modèles) :
+panneau 20 px (borné à 20) → 306 px au-dessus de l'ancre (`top: 530, bottom: 836`).
+
+⚠️ Complément côté mesure : `placePanel()` mesurait `offsetHeight` seul. Si un `max-height` était déjà posé
+(1er `placePanel()` sans `panelEl`), la hauteur restait bornée → `pickSide` croyait que ça tenait. Utiliser
+`Math.max(offsetHeight, scrollHeight)` (`QBtnActions.vue`).
+
+## Docui : l'ordre de la sidebar suit le `stem` trié en ASCII — un suffixe `-ai` passe AVANT `/` — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: docui/content/docs/5.components-ai/.navigation.yml`
+
+- L'arbre de navigation (`queryCollectionNavigation` → tri `stem ASC`) trie en ASCII : `-` (0x2D) <
+  `/` (0x2F). Un dossier `4.components-ai` à côté de `4.components/` se place donc **avant** le dossier
+  de base (« Components (AI) » remontait avant « Components (Basic) »). Solution : préfixes numériques
+  distincts et croissants (`4.components`, `5.components-ai`, puis `6.charts`, …). Ne pas se fier au
+  nom pour l'ordre : vérifier les `<p class="text-sm font-semibold">` de la sidebar.
+- **Après un `git mv`/renommage de dossiers, le serveur de dev garde une base de contenu périmée**
+  (sections disparues : Charts, Maps, AI). Vider `docui/.data/content/contents.sqlite` puis relancer
+  `cd docui && bun run dev` ; sinon la navigation reste fausse.
+- Les enfants d'une section repliée ne sont **pas** dans le HTML SSR (seul le groupe actif est
+  déplié) : pour vérifier une section, charger une de ses pages.
+
+## Compteur `QPlanProgress` : absent du HTML SSR (les étapes s'enregistrent après l'en-tête) — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/components/QPlanProgress.vue`
+
+En SSR, Vue rend l'en-tête (avec `QPlanProgress`) AVANT les enfants du corps (`QPlanSteps` /
+`QPlanStep`) : au moment où le compteur lit `plan.counts`, aucune étape ne s'est encore
+enregistrée → **rien dans le HTML serveur**, le `2 of 4` n'apparaît qu'après l'hydratation (le
+composant réagit ensuite grâce à la réactivité). Même comportement que le Plan de panelui (qui
+rapporte via un effet). Pour un chiffre stable au SSR : passer `value` et `total` en props à
+`q-plan-progress` (documenté dans la page plan). Ne pas « corriger » en allant chercher les
+étapes dans le DOM : ça casserait la composition.
+
+## QPlanFields booléens : `modelValue: undefined` obligatoire — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/components/QPlan.vue`
+
+`modelValue` sans default `undefined` est casté en `false` par Vue → `modelValue ?? internalOpen`
+vaut toujours `false` → un `<q-plan default-open>` non contrôlé ne s'ouvre jamais (même piège que
+QCollapse). Déclarer `modelValue: undefined` dans `withDefaults` (et le prop `defaultOpen: true`).
+
+## Un test CSS qui prend `lastIndexOf("@media (prefers-reduced-motion)")` casse au composant suivant — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/lib/plan.test.ts`
+
+Le contrat QPlan vérifiait la coupure du shimmer en prenant **le dernier** bloc
+`@media (prefers-reduced-motion: reduce)` de `main.css` → dès que QShimmer a ajouté le sien (encore plus
+bas), le test a échoué (`tail` ne contenait plus `.q-plan__shimmer`). Règle : dans un contrat CSS,
+slicer **le bloc qui contient l'animation visée**, pas le dernier de la feuille :
+`lastIndexOf("@media (prefers-reduced-motion", from)` où `from` est l'index du sélecteur testé.
+
+## Contrats CSS : ne plus jamais utiliser `lastIndexOf("@media (prefers-reduced-motion)")` — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/lib/shimmer.test.ts`
+
+Chaque composant animé ajoute son bloc `@media (prefers-reduced-motion: reduce)` en fin de `main.css`.
+Un test qui lit le DERNIER bloc de la feuille casse dès qu'un composant est ajouté après (vu deux fois :
+QShimmer a cassé le test QPlan, puis QTask a cassé le test QShimmer). Helper partagé à recopier dans
+les tests concernés : `reducedMotionBlocks(css)` — scanne tous les blocs à accolades équilibrées et
+retourne le contenu ; le test fait `.find(b => b.includes(".q-xxx"))` puis assert sur CE bloc.
+Présent dans `shimmer.test.ts`, `plan.test.ts`, `task.test.ts`.
+
+## Orbite QThinking : `paused` au montage doit dessiner l'image fixe — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/components/QThinking.vue`
+
+Le rAF n'anime que si `!paused && !prefers-reduced-motion`. Si au montage on est déjà en pause
+(ou reduced-motion), la ref `paths` reste sur l'image fixe initiale — c'est correct, mais toute
+transition pause → lecture doit repartir de `clock` (pas de 0) pour ne pas sauter au début : `sync()`
+relance le rAF sans réinitialiser `clock`. Et quand on met en pause, on redessine à
+`clock > 0 ? clock : STILL_FRAME` — figer sur l'image courante, jamais vider.
+Autre point : `prefers-reduced-motion` est écouté via `matchMedia` (`addEventListener("change")`)
+et reflété dans une ref, pas dans une classe CSS — le composant ne se repose pas sur une médiaquery
+pour arrêter sa boucle.
+
+## Une animation rAF dans un `watch(..., { immediate: true })` casse le SSR — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/components/QTextAnimationScrolling.vue`
+
+Le watcher immédiat s'exécute aussi au rendu serveur → `requestAnimationFrame is not defined` /
+`setInterval should not be used on the server` (Nuxt lève et la page répond 500). Ne pas mettre la
+relance derrière `if (typeof window !== "undefined")` seul : l'état SSR doit être l'ÉTAT FINI, et
+l'animation ne démarre qu'à `onMounted` (ref `ready` incluse dans la clé du watcher). Vérifier les
+deux : `curl` la page docs (200) et le HTML contient les valeurs finales.
+
+## Docui : importer une valeur de `@dnax/ui` dans une démo — passer par `@dnax/ui/runtime` — 2027-01-02
+
+`tag: warning` — `namespace: dnax.ui` — `filename: packages/ui/runtime.ts`
+
+Nuxt interdit l'import direct de l'entrée d'un module installé (`@dnax/ui` est déclaré
+`modules: ["@dnax/ui"]`) : dans une démo (`DnaxDemo*.vue`), `import { useScrollSections } from
+"@dnax/ui"` lève « Importing directly from module entry-points is not allowed ». Les **types**
+(`import type { … } from "@dnax/ui"`) passent (effacés à la compilation), pas les valeurs. Une
+valeur runtime (composable, helper, directive) s'exporte depuis `packages/ui/runtime.ts` et s'importe
+par `@dnax/ui/runtime` dans la démo (c'est déjà le cas de `vClose`, `vRipple`, `vIntersection`…).

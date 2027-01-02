@@ -113,6 +113,18 @@ export { default as QPagination } from "./components/QPagination.vue"
 export { default as QParallax } from "./components/QParallax.vue"
 export { default as QPki } from "./components/QPki.vue"
 export { default as QPkiGroup } from "./components/QPkiGroup.vue"
+export { default as QPlan } from "./components/QPlan.vue"
+export { default as QPlanAction } from "./components/QPlanAction.vue"
+export { default as QPlanContent } from "./components/QPlanContent.vue"
+export { default as QPlanDescription } from "./components/QPlanDescription.vue"
+export { default as QPlanFooter } from "./components/QPlanFooter.vue"
+export { default as QPlanHeader } from "./components/QPlanHeader.vue"
+export { default as QPlanIcon } from "./components/QPlanIcon.vue"
+export { default as QPlanProgress } from "./components/QPlanProgress.vue"
+export { default as QPlanStep } from "./components/QPlanStep.vue"
+export { default as QPlanSteps } from "./components/QPlanSteps.vue"
+export { default as QPlanTitle } from "./components/QPlanTitle.vue"
+export { default as QPlanTrigger } from "./components/QPlanTrigger.vue"
 export { default as QPopupProxy } from "./components/QPopupProxy.vue"
 export { default as QPullToRefresh } from "./components/QPullToRefresh.vue"
 export { default as QQrcode } from "./components/QQrcode.vue"
@@ -124,9 +136,12 @@ export { default as QRouteTab } from "./components/QRouteTab.vue"
 export { default as QRow } from "./components/QRow.vue"
 export { default as QSafeArea } from "./components/QSafeArea.vue"
 export { default as QScrollArea } from "./components/QScrollArea.vue"
+export { default as QSectionProgress } from "./components/QSectionProgress.vue"
+export { default as QSectionProgressItem } from "./components/QSectionProgressItem.vue"
 export { default as QSectionRail } from "./components/QSectionRail.vue"
 export { default as QSelect } from "./components/QSelect.vue"
 export { default as QSeparator } from "./components/QSeparator.vue"
+export { default as QShimmer } from "./components/QShimmer.vue"
 export { default as QSidebar } from "./components/QSidebar.vue"
 export { default as QSidebarContent } from "./components/QSidebarContent.vue"
 export { default as QSidebarFooter } from "./components/QSidebarFooter.vue"
@@ -152,8 +167,20 @@ export { default as QTabPanel } from "./components/QTabPanel.vue"
 export { default as QTabPanels } from "./components/QTabPanels.vue"
 export { default as QTable } from "./components/QTable.vue"
 export { default as QTabs } from "./components/QTabs.vue"
+export { default as QTask } from "./components/QTask.vue"
+export { default as QTaskContent } from "./components/QTaskContent.vue"
+export { default as QTaskFile } from "./components/QTaskFile.vue"
+export { default as QTaskItem } from "./components/QTaskItem.vue"
+export { default as QTaskTrigger } from "./components/QTaskTrigger.vue"
 export { default as QText } from "./components/QText.vue"
+export { default as QTextAnimation } from "./components/QTextAnimation.vue"
+export { default as QTextAnimationCounting } from "./components/QTextAnimationCounting.vue"
+export { default as QTextAnimationRotating } from "./components/QTextAnimationRotating.vue"
+export { default as QTextAnimationScrolling } from "./components/QTextAnimationScrolling.vue"
+export { default as QTextAnimationSliding } from "./components/QTextAnimationSliding.vue"
+export { default as QTextAnimationTyping } from "./components/QTextAnimationTyping.vue"
 export { default as QTextCaption } from "./components/QTextCaption.vue"
+export { default as QThinking } from "./components/QThinking.vue"
 export { default as QTime } from "./components/QTime.vue"
 export { default as QTimeline } from "./components/QTimeline.vue"
 export { default as QTimelineEntry } from "./components/QTimelineEntry.vue"
@@ -571,3 +598,135 @@ export {
   traceTodoLineStatus,
 } from "./lib/trace"
 export type { TraceLineStatus, TraceQueueTexts, TraceTodo, TraceTodoEntry, TraceTodoStatus } from "./lib/trace"
+export {
+  PLAN_I18N,
+  PLAN_STEP_STATUSES,
+  countPlanSteps,
+  isPlanStepSettled,
+  normalizePlanStatus,
+  planProgressLabel,
+  planTexts,
+} from "./lib/plan"
+export type { PlanStepCounts, PlanStepStatus, PlanTexts } from "./lib/plan"
+export {
+  SHIMMER_DURATION,
+  SHIMMER_SPREAD,
+  SHIMMER_SPREAD_MAX,
+  SHIMMER_SPREAD_MIN,
+  normalizeShimmerDuration,
+  normalizeShimmerSpread,
+  shimmerBandGeometry,
+  shimmerRun,
+} from "./lib/shimmer"
+export type { ShimmerAs, ShimmerMode, ShimmerRun } from "./lib/shimmer"
+export {
+  TASK_PART_STATE_STATUS,
+  TASK_STATUSES,
+  TASK_STATUS_DEFAULT,
+  TASK_STATUS_ICONS,
+  normalizeTaskStatus,
+  taskStatusFromPartState,
+  taskStatusIcon,
+  taskToolName,
+} from "./lib/task"
+export type { TaskStatus } from "./lib/task"
+export {
+  THINKING_BUCKETS,
+  THINKING_LABELS,
+  THINKING_MIN_INK,
+  THINKING_MIN_RADIUS,
+  THINKING_PROFILES,
+  THINKING_SMALL_MAX,
+  THINKING_STATES,
+  THINKING_STATE_DEFAULT,
+  THINKING_STILL_FRAME,
+  angleDelta,
+  hashD,
+  normalizeThinkingSize,
+  normalizeThinkingSpeed,
+  normalizeThinkingState,
+  thinkingBucketOpacity,
+  thinkingFrame,
+  thinkingLabel,
+  thinkingProfile,
+  thinkingRadiusScale,
+  thinkingStillFrame,
+} from "./lib/thinking"
+export type { ThinkingProfile, ThinkingState } from "./lib/thinking"
+export {
+  TA_CARET,
+  TA_CARET_PERIOD,
+  TA_DEFAULTS,
+  TA_DIGIT_ROWS,
+  TA_ROTATE_DISTANCE,
+  TEXT_ANIMATION_DEFAULT_KIND,
+  TEXT_ANIMATION_KINDS,
+  clamp01,
+  countValue,
+  easeOutCubic,
+  formatCount,
+  normalizeTextAnimationKind,
+  resolveTextAnimationDirective,
+  scrollingScale,
+  slidingParts,
+  textAnimationPhrases,
+  textAnimationStill,
+} from "./lib/textAnimation"
+export type {
+  ResolvedTextAnimation,
+  ScrollingScale,
+  SlidingOptions,
+  SlidingParts,
+  SlidingToken,
+  TextAnimationDirectiveValue,
+  TextAnimationKind,
+} from "./lib/textAnimation"
+export { vTextAnimation } from "./lib/textAnimationDirective"
+export {
+  SECTION_PROGRESS_COLORS,
+  SECTION_PROGRESS_COLOR_DEFAULT,
+  SECTION_PROGRESS_I18N,
+  SECTION_PROGRESS_PLACEMENTS,
+  SECTION_PROGRESS_PLACEMENT_DEFAULT,
+  SECTION_PROGRESS_TINTS,
+  SP_CARD_BORDER,
+  SP_CARD_RADIUS,
+  SP_JUMP_TIMEOUT,
+  SP_LIST_MAX_HEIGHT,
+  SP_LIST_MIN_WIDTH,
+  SP_OFFSET_DEFAULT,
+  SP_PILL_HEIGHT,
+  SP_PROGRESS_EASE,
+  SP_REVEAL_AT_DEFAULT,
+  SP_REVEAL_DURATION,
+  SP_REVEAL_RISE,
+  SP_RING_CIRCUMFERENCE,
+  SP_RING_RADIUS,
+  SP_RING_SIZE,
+  SP_RING_STROKE,
+  SP_TINT_DURATION,
+  clampProgress,
+  isAtScrollEnd,
+  isTopPlacement,
+  normalizeSectionProgressColor,
+  normalizeSectionProgressPlacement,
+  pickScrollSection,
+  progressFraction,
+  progressPercent,
+  ringDash,
+  sectionProgressAriaLabel,
+  sectionProgressTexts,
+  sectionProgressTint,
+} from "./lib/sectionProgress"
+export type {
+  SectionProgressColor,
+  SectionProgressPlacement,
+  SectionProgressTexts,
+} from "./lib/sectionProgress"
+export { useScrollSections } from "./lib/scrollSections"
+export type {
+  ScrollSectionsPosition,
+  ScrollSectionsTarget,
+  UseScrollSectionsOptions,
+  UseScrollSectionsResult,
+} from "./lib/scrollSections"

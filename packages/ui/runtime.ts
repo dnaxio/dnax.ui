@@ -31,6 +31,14 @@ export { vTouchHold } from "./lib/touchHold"
 export { vTouchSwipe } from "./lib/touchSwipe"
 export { vTouchRepeat } from "./lib/touchRepeat"
 export { vIntersection } from "./lib/intersection"
+export { vTextAnimation } from "./lib/textAnimationDirective"
+export { useScrollSections } from "./lib/scrollSections"
+export type {
+  ScrollSectionsPosition,
+  ScrollSectionsTarget,
+  UseScrollSectionsOptions,
+  UseScrollSectionsResult,
+} from "./lib/scrollSections"
 
 // — API impérative `$q` (composables) —
 export {

@@ -302,6 +302,7 @@ import { vTouchHold } from "@dnax/ui/runtime"
 import { vTouchSwipe } from "@dnax/ui/runtime"
 import { vTouchRepeat } from "@dnax/ui/runtime"
 import { vIntersection } from "@dnax/ui/runtime"
+import { vTextAnimation } from "@dnax/ui/runtime"
 
 export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.vueApp.directive("close", vClose)
@@ -311,6 +312,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.vueApp.directive("touch-swipe", vTouchSwipe)
   nuxtApp.vueApp.directive("touch-repeat", vTouchRepeat)
   nuxtApp.vueApp.directive("intersection", vIntersection)
+  nuxtApp.vueApp.directive("text-animation", vTextAnimation)
 })
 `,
     })

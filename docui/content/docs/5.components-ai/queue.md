@@ -12,7 +12,7 @@ Queue is the agent's todo list. Todos sit in two sections, **To do** and **Compl
 the icon on each todo shows its status. The agent updates the list as it works, so a todo
 moves from one section to the other when it is done.
 
-`<q-trace-queue>` is built with [`<q-trace>`](/docs/components/trace) — a collapsible
+`<q-trace-queue>` is built with [`<q-trace>`](/docs/components-ai/trace) — a collapsible
 section per group, and one line per todo. You bring the data; the component derives the
 sections, the icons and the running state.
 

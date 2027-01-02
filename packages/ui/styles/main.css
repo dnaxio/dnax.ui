@@ -14912,3 +14912,1092 @@ a.q-breadcrumbs__el:hover {
     transition: none;
   }
 }
+
+/* ===== QPlan — ce que l'agent compte faire (AI components, Plan) =====
+   Une carte (cadre + pied) dont le corps est un rail d'étapes. `data-status` sur
+   l'étape (pending | active | done | skipped) décide du marqueur, du titre et de la
+   couleur du connecteur : le rail se remplit derrière les étapes réglées, la
+   progression se lit donc à la seule forme de la colonne de gauche.
+   `q-plan__shimmer` : balayage horizontal (background-clip: text) pendant que le
+   plan s'écrit — seulement sur le texte, coupé sous prefers-reduced-motion. */
+.q-plan {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: var(--q-radius-lg, 16px);
+  background-color: var(--card, #fff);
+  color: var(--foreground, #1d1d1d);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+/* — en-tête : icône (bord d'attaque) · titres · action (bord de fuite) — */
+.q-plan__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+
+.q-plan__heading {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.q-plan__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background-color: var(--muted, #f4f6f9);
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+/* <q-icon> porte sa taille en style inline (24 px) : l'emplacement la fixe. */
+.q-plan__icon > * {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.q-plan__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: inherit;
+}
+
+.q-plan__description {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-plan__action {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.q-plan__progress {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-plan__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.q-plan__trigger:hover {
+  background-color: var(--muted, #f4f6f9);
+  color: var(--foreground, #1d1d1d);
+}
+
+.q-plan__trigger:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: 2px;
+}
+
+.q-plan__chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.18s ease;
+}
+
+.q-plan__trigger[aria-expanded="true"] .q-plan__chevron {
+  transform: rotate(180deg);
+}
+
+/* — corps repliable : hauteur mesurée, contenu toujours monté — */
+.q-plan__content {
+  overflow: hidden;
+  transition: height 0.2s ease;
+}
+
+.q-plan__content-inner {
+  padding: 0 16px 16px;
+}
+
+/* — rail d'étapes — */
+.q-plan__steps {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.q-plan__step {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.q-plan__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 16px;
+  flex-shrink: 0;
+  padding-top: 1px;
+}
+
+.q-plan__marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+
+.q-plan__step[data-status="pending"] .q-plan__marker {
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-plan__step[data-status="active"] .q-plan__marker {
+  border: 2px solid var(--primary, #1976d2);
+}
+
+.q-plan__step[data-status="done"] .q-plan__marker {
+  background-color: var(--primary, #1976d2);
+  color: var(--primary-foreground, #fff);
+}
+
+.q-plan__step[data-status="skipped"] .q-plan__marker {
+  border: 1px dashed var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-plan__check {
+  width: 10px;
+  height: 10px;
+}
+
+.q-plan__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--primary, #1976d2);
+}
+
+/* le connecteur sous l'étape : rempli (primary) derrière une étape réglée */
+.q-plan__connector {
+  width: 1px;
+  flex: 1 1 auto;
+  border-radius: 999px;
+  background-color: var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-plan__step[data-status="done"] .q-plan__connector {
+  background-color: var(--primary, #1976d2);
+}
+
+.q-plan__body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+
+.q-plan__body--last {
+  padding-bottom: 0;
+}
+
+.q-plan__step-title {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.q-plan__step[data-status="pending"] .q-plan__step-title {
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-plan__step[data-status="active"] .q-plan__step-title {
+  color: var(--foreground, #1d1d1d);
+  font-weight: 500;
+}
+
+.q-plan__step[data-status="done"] .q-plan__step-title {
+  color: var(--foreground, #1d1d1d);
+}
+
+.q-plan__step[data-status="skipped"] .q-plan__step-title {
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  text-decoration: line-through;
+}
+
+.q-plan__step-description {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-plan__meta {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background-color: var(--muted, #f4f6f9);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  word-break: break-all;
+}
+
+/* — pied : les actions qui répondent au plan — */
+.q-plan__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-top: 1px solid var(--border, rgb(0 0 0 / 0.12));
+}
+
+/* stretch (défaut) : chaque action prend une part égale de la rangée */
+.q-plan__footer > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.q-plan__footer--end {
+  justify-content: flex-end;
+}
+
+.q-plan__footer--end > * {
+  flex: 0 0 auto;
+}
+
+/* — shimmer : balayage horizontal, texte en dégradé (background-clip) — */
+@keyframes q-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.q-plan__shimmer {
+  background-image: linear-gradient(
+    100deg,
+    currentColor calc(50% - (3ch + 40px)),
+    var(--foreground, #1d1d1d) 50%,
+    currentColor calc(50% + (3ch + 40px))
+  );
+  background-repeat: no-repeat;
+  background-size: calc(200% + 86px) 100%;
+  background-position: 0 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: q-shimmer 2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-plan__shimmer {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+  .q-plan__content,
+  .q-plan__chevron,
+  .q-plan__trigger {
+    transition: none;
+  }
+}
+
+/* ===== QShimmer — un éclat qui balaie à travers le contenu (AI components) =====
+   `as="text"` (défaut) : dégradé base → accent → base découpé aux glyphes
+   (background-clip: text) et balayé par animation de background-position. L'image de
+   fond mesure (2 + spread) × la largeur du contenu : au repos (background-position
+   100%) la bande est entièrement hors cadre à gauche, donc le texte montre toujours la
+   couleur de base — jamais un morceau de bande.
+   `as="view"` : bande (::after) qui passe au-dessus du sous-arbre avec un
+   backdrop-filter brightness — l'éclat ne touche que ce qui est opaque dessous.
+   Variables : --q-shimmer-base, --q-shimmer-hi, --q-shimmer-duration,
+   --q-shimmer-spread, --q-shimmer-boost (mode view). */
+.q-shimmer {
+  --q-shimmer-base: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  --q-shimmer-hi: var(--foreground, #1d1d1d);
+  --q-shimmer-duration: 2000ms;
+  --q-shimmer-spread: 2;
+  /* facteur de luminosité du mode view : clair → on fonce vers le texte, sombre → on éclaire */
+  --q-shimmer-boost: 0.55;
+  --q-shimmer-count: infinite;
+  --q-shimmer-dir: normal;
+}
+
+.dark .q-shimmer {
+  --q-shimmer-boost: 1.75;
+}
+
+.q-shimmer--once {
+  --q-shimmer-count: 1;
+}
+
+.q-shimmer--reverse {
+  --q-shimmer-dir: reverse;
+}
+
+.q-shimmer--ping-pong {
+  --q-shimmer-dir: alternate;
+}
+
+.q-shimmer--ping-pong.q-shimmer--reverse {
+  --q-shimmer-dir: alternate-reverse;
+}
+
+/* — mode texte : le balayage est découpé aux glyphes — */
+.q-shimmer--text {
+  display: inline-block;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--q-shimmer-base) 0%,
+    var(--q-shimmer-base) calc(50% - var(--q-shimmer-half, 25%)),
+    var(--q-shimmer-hi) 50%,
+    var(--q-shimmer-base) calc(50% + var(--q-shimmer-half, 25%)),
+    var(--q-shimmer-base) 100%
+  );
+  background-size: var(--q-shimmer-size, 400%) 100%;
+  background-repeat: no-repeat;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@keyframes q-shimmer-text {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.q-shimmer--text.q-shimmer--animate {
+  animation: q-shimmer-text var(--q-shimmer-duration) linear var(--q-shimmer-count)
+    var(--q-shimmer-dir);
+}
+
+/* — mode vue : une bande passe au-dessus, l'éclat suit ce qui est opaque dessous — */
+.q-shimmer--view {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.q-shimmer--view::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% * var(--q-shimmer-spread));
+  pointer-events: none;
+  backdrop-filter: brightness(var(--q-shimmer-boost));
+  -webkit-backdrop-filter: brightness(var(--q-shimmer-boost));
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 50%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 50%, transparent 100%);
+  transform: translateX(-100%);
+  will-change: transform;
+}
+
+@keyframes q-shimmer-view {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(calc(100% / var(--q-shimmer-spread, 2)));
+  }
+}
+
+.q-shimmer--view.q-shimmer--animate::after {
+  animation: q-shimmer-view var(--q-shimmer-duration) linear var(--q-shimmer-count)
+    var(--q-shimmer-dir);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-shimmer--text.q-shimmer--animate,
+  .q-shimmer--view.q-shimmer--animate::after {
+    animation: none;
+  }
+}
+
+/* ===== QTask — une étape d'agent et ce qu'elle a fait (AI components) =====
+   L'en-tête `.q-task__trigger` est un bouton : glyphe 16px + titre tronqué +
+   chevron qui pivote à l'ouverture. Le corps se replie sans être démonté et les
+   lignes sont en retrait derrière un filet vertical (elles appartiennent à l'étape
+   du dessus, pas aux suivantes). `data-status` sur la racine (pending | running |
+   complete | error) pilote la teinte du titre et la couleur du glyphe ; le titre
+   passe par QShimmer pendant `running`. */
+.q-task {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.q-task__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.q-task__trigger:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: 2px;
+}
+
+/* — glyphe d'attête : dérivé du statut (cercle, loupe, coche, alerte) — */
+.q-task__glyph {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-task[data-status="complete"] .q-task__glyph {
+  color: var(--positive, #21ba45);
+}
+
+.q-task[data-status="error"] .q-task__glyph {
+  color: var(--negative, #c10015);
+}
+
+.q-task__title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+/* pending : étape pas encore commencée → titre estompé */
+.q-task[data-status="pending"] .q-task__title {
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  opacity: 0.6;
+}
+
+/* error : le titre prend la teinte d'alerte */
+.q-task[data-status="error"] .q-task__title {
+  color: var(--negative, #c10015);
+}
+
+/* running : le titre est rendu par QShimmer (dégradé découpé aux glyphes) —
+   il garde sa troncature et sa taille, la couleur vient du shimmer. */
+.q-task__title--running {
+  color: transparent;
+}
+
+.q-task__chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  transition: transform 0.18s ease;
+}
+
+.q-task__trigger[aria-expanded="true"] .q-task__chevron {
+  transform: rotate(180deg);
+}
+
+/* — corps repliable : hauteur mesurée, contenu toujours monté — */
+.q-task__content {
+  overflow: hidden;
+  transition: height 0.2s ease;
+}
+
+/* retrait derrière un filet : les lignes appartiennent à l'étape du dessus */
+.q-task__content-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-inline-start: 8px;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-task__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  overflow-wrap: anywhere;
+}
+
+/* — un chemin dans une ligne : chip bordé, monospace — */
+.q-task__file {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: 6px;
+  background-color: var(--muted, #f4f6f9);
+  vertical-align: middle;
+}
+
+.q-task__file-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+}
+
+.q-task__file-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--foreground, #1d1d1d);
+  word-break: break-all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-task__content,
+  .q-task__chevron {
+    transition: none;
+  }
+}
+
+/* ===== QThinking — orbite en pointillés : quel genre d'occupation (AI components) =====
+   Le composant dessine une image de points sur une sphère (projection orthographique)
+   en `THINKING_BUCKETS` chemins SVG : un niveau d'encre par chemin, du plus pâle au
+   plus fort — l'ordre des niveaux est l'ordre de profondeur. Le CSS n'anime rien :
+   la géométrie est recalculée à chaque image (requestAnimationFrame) dans le composant,
+   et figée sous prefers-reduced-motion ou `paused`.
+   Stricto monochrome : la couleur vient de `fill` (défaut `--foreground`), donc
+   l'orbite s'inverse avec le thème. */
+.q-thinking {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.q-thinking__svg {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* ===== QTextAnimation — les cinq façons dont un texte ou un nombre arrive =====
+   Racine `.q-ta` (rangée flex) et ses parties : `__typing` (frappe + curseur),
+   `__rotating` (phrases superposées dans UNE cellule de grille → la taille de la plus
+   longue), `__counting` (chiffres tabulaires), `__digits` (odomètre : colonnes de dix
+   chiffres décalées en % de leur propre hauteur, `--q-ta-shift`), `__scrolling`
+   (fenêtre de `rows` rangs + colonne décalée, bande de surbrillance, fondus peints).
+   Chaque partie respecte `prefers-reduced-motion` et sa prop `enabled`. */
+.q-ta {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* — Typing — */
+.q-ta__typing {
+  white-space: pre-wrap;
+}
+
+.q-ta__caret {
+  color: var(--foreground, #1d1d1d);
+}
+
+/* curseur : allumé pendant la frappe, clignotant au repos (période 2 × 520 ms) */
+.q-ta__caret--blink {
+  animation: q-ta-caret 1040ms ease-in-out infinite;
+}
+
+@keyframes q-ta-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* — Rotating — une seule cellule de grille : toutes les phrases superposées,
+   la cellule prend la taille de la plus grande (aucun gabarit à mesurer) — */
+.q-ta__rotating {
+  display: inline-grid;
+  overflow: hidden;
+}
+
+.q-ta__phrase {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(-22px);
+  will-change: transform, opacity;
+}
+
+.q-ta__phrase--active {
+  opacity: 1;
+  transform: translateY(0);
+  animation: q-ta-rotating-in 300ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+.q-ta__phrase--leaving {
+  animation: q-ta-rotating-out 300ms cubic-bezier(0.55, 0, 0.45, 1) both;
+}
+
+.q-ta__phrase--still {
+  animation: none;
+}
+
+.q-ta__phrase--active.q-ta__phrase--still {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes q-ta-rotating-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes q-ta-rotating-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+/* — Counting — */
+.q-ta__counting {
+  font-variant-numeric: tabular-nums;
+}
+
+/* — Sliding : l'odomètre — */
+.q-ta__digits {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.q-ta__column {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+}
+
+/* le `0` invisible reste dans le flux : la fenêtre a la taille d'un chiffre */
+.q-ta__zero {
+  visibility: hidden;
+  display: block;
+}
+
+/* la colonne (dix chiffres) est décalée en % de sa propre hauteur :
+   --q-ta-shift: -n × 10 % met le chiffre n dans la fenêtre */
+.q-ta__strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(var(--q-ta-shift, 0%));
+  transition: transform var(--q-ta-duration, 900ms) cubic-bezier(0.34, 1.3, 0.64, 1);
+  will-change: transform;
+}
+
+.q-ta__strip--still {
+  transition: none;
+}
+
+.q-ta__digit,
+.q-ta__value {
+  display: block;
+}
+
+.q-ta__char {
+  display: inline-block;
+}
+
+/* — Scrolling : la fenêtre sur une échelle — */
+.q-ta__scrolling {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+/* les `rows` rangs invisibles, dans le flux : la fenêtre fait leur hauteur */
+.q-ta__rows {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  visibility: hidden;
+}
+
+.q-ta__scrolling .q-ta__strip {
+  transition: transform var(--q-ta-duration, 1400ms) cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+/* bande derrière la valeur de la fenêtre (peinte AVANT la colonne dans le DOM) */
+.q-ta__band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 8px;
+  background-color: var(--muted, #f4f6f9);
+  pointer-events: none;
+}
+
+/* fondus peints : la couleur vient de --q-ta-fade (jeton ou couleur libre) */
+.q-ta__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.q-ta__fade--top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--q-ta-fade, var(--background, #fff)), transparent);
+}
+
+.q-ta__fade--bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--q-ta-fade, var(--background, #fff)), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-ta__caret--blink,
+  .q-ta__phrase--active,
+  .q-ta__phrase--leaving {
+    animation: none;
+  }
+  .q-ta__strip {
+    transition: none;
+  }
+}
+
+/* ===== QSectionProgress — pastille flottante : anneau de défilement + section lue =====
+   Une seule carte bordée (l'anneau et le libellé sont la fin de la carte quand elle est
+   ouverte en liste). `--q-sp-tint` porte la couleur de la section active (anneau,
+   libellé, voile) : les transitions CSS font le fondu entre sections. L'anneau est un
+   cercle SVG dont le trait est rempli par `stroke-dasharray` (la transition de 160 ms
+   lisse les pas du défilement). Safe-area : la pastille est plaquée à un bord de
+   l'écran → paddings avec la chaîne 0 → constant() → env(). */
+.q-section-progress {
+  --q-sp-offset: 16px;
+  --q-sp-tint: var(--foreground, #1d1d1d);
+  position: fixed;
+  inset: 0;
+  z-index: var(--q-section-progress-z, 900);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none; /* seul la carte reçoit les clics */
+  padding-top: var(--q-sp-offset);
+  padding-top: calc(constant(safe-area-inset-top) + var(--q-sp-offset));
+  padding-top: calc(env(safe-area-inset-top) + var(--q-sp-offset));
+  padding-bottom: var(--q-sp-offset);
+  padding-bottom: calc(constant(safe-area-inset-bottom) + var(--q-sp-offset));
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--q-sp-offset));
+  padding-left: var(--q-sp-offset);
+  padding-left: calc(constant(safe-area-inset-left) + var(--q-sp-offset));
+  padding-left: calc(env(safe-area-inset-left) + var(--q-sp-offset));
+  padding-right: var(--q-sp-offset);
+  padding-right: calc(constant(safe-area-inset-right) + var(--q-sp-offset));
+  padding-right: calc(env(safe-area-inset-right) + var(--q-sp-offset));
+}
+
+/* ancrée sur un élément : reste `fixed` mais bornée au rectangle du conteneur
+   (la pastille est recopiée sur le rectangle — un `absolute` ne s'accroche pas à un frère) */
+.q-section-progress--contained {
+  overflow: hidden;
+}
+
+.q-section-progress--top-left {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.q-section-progress--top-center {
+  align-items: center;
+  justify-content: flex-start;
+}
+.q-section-progress--top-right {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+.q-section-progress--bottom-left {
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+.q-section-progress--bottom-center {
+  align-items: center;
+  justify-content: flex-end;
+}
+.q-section-progress--bottom-right {
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+/* le voile de fermeture : couvre tout l'écran (ou le conteneur), derrière la carte */
+.q-section-progress__dismiss {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* — la carte : seul élément bordé, ombré, coloré — */
+.q-section-progress__card {
+  --q-sp-radius: 17px; /* hauteur repliée (34) / 2 */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 86%;
+  pointer-events: auto;
+  overflow: hidden;
+  border: 1px solid var(--border, rgb(0 0 0 / 0.12));
+  border-radius: var(--q-sp-radius);
+  background-color: var(--card, #fff);
+  color: var(--foreground, #1d1d1d);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  transition:
+    border-radius 220ms ease,
+    opacity 200ms ease,
+    transform 200ms ease;
+}
+
+.q-section-progress__card--open {
+  --q-sp-radius: 20px;
+  min-width: 180px;
+}
+
+/* apparition : rien avant `revealAt`, puis la pastille monte (ou descend) et reste */
+.q-section-progress--hidden .q-section-progress__card {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+.q-section-progress--top-left.q-section-progress--hidden .q-section-progress__card,
+.q-section-progress--top-center.q-section-progress--hidden .q-section-progress__card,
+.q-section-progress--top-right.q-section-progress--hidden .q-section-progress__card {
+  transform: translateY(-10px);
+}
+
+/* le voile de la section, par-dessus la carte (inset par la bordure, arrondi d'un cran
+   de moins pour que le filet reste d'une épaisseur égale dans les courbes) */
+.q-section-progress__wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: calc(var(--q-sp-radius) - 1px);
+  background-color: var(--q-sp-tint);
+  opacity: 0.09;
+  transition:
+    background-color 240ms ease,
+    border-radius 220ms ease;
+}
+
+/* — la rangée pastille : anneau + libellé — */
+.q-section-progress__pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 16px 5px 8px; /* + 2 px de bordure = 34 px de haut */
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.q-section-progress__pill:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: -2px;
+}
+
+.q-section-progress__ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.q-section-progress__track {
+  stroke: var(--border, rgb(0 0 0 / 0.12));
+}
+
+.q-section-progress__fill {
+  stroke: var(--q-sp-tint);
+  transition:
+    stroke-dasharray 160ms linear,
+    stroke 240ms ease;
+}
+
+.q-section-progress__label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+  color: var(--q-sp-tint);
+  transition: color 240ms ease;
+}
+
+/* — la liste des sections — */
+.q-section-progress__list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  max-height: 260px; /* ~ six rangs, puis la liste défile */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: q-sp-list-in 160ms ease both;
+}
+
+@keyframes q-sp-list-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.q-section-progress__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.q-section-progress__item:hover {
+  background-color: var(--muted, #f4f6f9);
+}
+
+.q-section-progress__item:focus-visible {
+  outline: 2px solid var(--primary, #1976d2);
+  outline-offset: -2px;
+}
+
+.q-section-progress__item--active {
+  background-color: color-mix(in srgb, var(--q-sp-item-tint, var(--foreground)) 12%, transparent);
+  color: var(--foreground, #1d1d1d);
+  font-weight: 500;
+}
+
+/* le point : le marqueur de position que l'anneau de la pastille ne peut pas être à
+   cette taille — plein à la couleur de la section lue, un filet sinon */
+.q-section-progress__item-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--muted-foreground, rgb(0 0 0 / 0.6));
+  opacity: 0.4;
+  transition: background-color 150ms ease;
+}
+
+.q-section-progress__item--active .q-section-progress__item-dot {
+  background-color: var(--q-sp-item-tint, var(--foreground));
+  opacity: 1;
+}
+
+/* deux lignes au plus : une ellipse dans un sommaire cacherait le mot qui dit où on va */
+.q-section-progress__item-label {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-section-progress__card,
+  .q-section-progress__wash,
+  .q-section-progress__fill,
+  .q-section-progress__label,
+  .q-section-progress__list {
+    transition: none;
+    animation: none;
+  }
+}

@@ -5684,3 +5684,286 @@ l'owner : « je veux ca aussi https://shadcn-svelte.com/docs/ai-elements/queue �
   `/docs/components/queue` 200, démos rendues au SSR (`q-trace__line` ×32, `data-status` running /
   error / pending, `3 to do` / `1 completed`), ids ARIA uniques (`useId()`), CSS servi contient
   `.q-trace__*` + `q-trace-shimmer`, 0 erreur dans le log dev. Dev arrêté.
+
+## QBtnDropdown flip par défaut — 2027-01-02
+
+`tag: decision` — `namespace: dnax.ui` — `filename: packages/ui/components/QBtnDropdown.vue`
+
+`QBtnDropdown` doit se comporter comme `QBtnActions` : `flip: true` dans `withDefaults` + mesure de la
+hauteur réelle du panneau via `scrollHeight` dans `placePanel()`. Sans les deux, un `q-btn-dropdown`
+ouvert près du bord bas de la fenêtre (composer de Sky) s'ouvre vers le bas et se retrouve tronqué à
+quelques pixels au lieu de passer au-dessus.
+
+## Docui — sidebar en deux sections : Components (Basic) et Components (AI) — 2027-01-02
+
+Demande : « dans la sidebar components mets components(basic) components (AI) et fait switcher tous
+les components AI labas comme section rail, bubble chat etc ». `tag: decisions` — `namespace: dnax.ui`.
+
+- **Structure** : `docui/content/docs/` → `4.components` (title `Components (Basic)`, icon
+  `lucide:component`), nouveau `5.components-ai` (title `Components (AI)`, icon `lucide:sparkles`) ;
+  renumérotation des suivants : `6.charts`, `7.maps`, `8.plugins`, `9.directives` (URLs inchangées en
+  dehors des pages déplacées : le préfixe numérique est retiré du slug). Titres via `.navigation.yml`
+  dans chaque dossier (même convention que `6.charts/.navigation.yml`).
+- **Pages déplacées (6)** via `git mv` : `bubble`, `input-chat`, `message-scroller`, `queue`,
+  `section-rail`, `trace` → URLs `/docs/components-ai/<slug>` (anciennes `/docs/components/<slug>` → 404).
+  Liens croisés mis à jour dans `trace.md` (bubble, queue) et `queue.md` (trace).
+- **Basic** reste avec 95 pages ; `llms.txt` (généré) suit automatiquement les nouveaux chemins.
+- **Vérifs** (dev sur 2009, `curl`) : sidebar → ordre `Getting Started, Layouts, Styles,
+  Components (Basic), Components (AI), Charts, Maps, Plugins, Directives` ; group Basic 95 liens, plus
+  les 6 AI ; sur `/docs/components-ai/trace` la section AI (dépliée) liste bubble, input-chat,
+  message-scroller, queue, section-rail, trace ; les 6 pages répondent 200 et rendent leurs démos
+  (q-bubble, q-trace-queue, q-section-rail) ; `llms.txt` cite les 6 URLs `components-ai/*` ; dev arrêté.
+
+## QPlan — famille Plan des AI components (panelui) — 2027-01-02
+
+Demande : « implemente ca https://panelui.dev/docs/ai-components/plan ». `tag: decisions` —
+`namespace: dnax.ui` — `filename: packages/ui/components/QPlan.vue` (12 composants + `lib/plan.ts`).
+
+- **Source** : panelui.dev/docs/ai-components/plan (React Native/Expo) + le source
+  `packages/panelui/src/components/plan/index.tsx` du repo `panel-ui/PanelUI` (653 l., lu).
+- **Famille (12)** : `QPlan` (carte, contexte : isStreaming, open/setOpen, counts/reportCounts) ·
+  `QPlanHeader` (trie ses enfants : QPlanIcon → bord d'attaque, QPlanAction → bord de fuite, le
+  reste = colonne titre ; slots `#icon` / `#action` aussi) · `QPlanIcon` · `QPlanTitle` ·
+  `QPlanDescription` · `QPlanAction` · `QPlanProgress` (« 2 of 4 », rien sans étapes) ·
+  `QPlanTrigger` (aria-expanded + aria-label i18n, chevron 180°) · `QPlanContent` (repli par
+  hauteur mesurée, contenu monté) · `QPlanSteps` (role=list, registre réactif + comptage) ·
+  `QPlanStep` (status pending|active|done|skipped, `meta` chip mono, `description`, `last`) ·
+  `QPlanFooter` (`layout` stretch|end). Classes `.q-plan*` en fin de `main.css`.
+- **Statuts** : pending = anneau creux ; active = anneau 2px + point ; done = disque + coche,
+  connecteur rempli (`--primary`) ; skipped = anneau pointillé + titre barré. `done` ET `skipped`
+  comptent comme « réglées » (`isPlanStepSettled` / `countPlanSteps`).
+- **Shimmer** : `q-plan__shimmer` (keyframes `q-shimmer`, background-clip: text) appliqué par
+  QPlanTitle / QPlanDescription / la step active seulement si le contenu est du TEXTE simple
+  (`isTextNode`) et `is-streaming` ; coupé sous prefers-reduced-motion.
+- **i18n** `lib/plan.ts` : `PLAN_I18N` (en `{done} of {total}`, « Collapse plan »/« Expand plan » ;
+  fr `2 sur 4`, « Réduire le plan »/« Développer le plan »), `planTexts(lang)`, `planProgressLabel`,
+  `normalizePlanStatus` (inconnu → pending), `PLAN_STEP_STATUSES`. Exportés par le barrel.
+- **Docs/démo** : `docui/content/docs/5.components-ai/plan.md` (Usage, Composition, 3 démos +
+  tables de statuts, Notes, 12 blocs API) ; `DnaxDemoPlan.vue` (`rail | streaming | approval`).
+  LandingStats 172 → **184** composants. Barrel régénéré (184 exports).
+- **Vérifs** : `bun test packages/ui/lib` → **1148 pass / 0 fail** (22 plan) ; SFC compile (13) ;
+  SSR `/docs/components-ai/plan` 200 ; navigateur intégré (alma iab) : 3 démos, `2 of 4`,
+  statuts done,done,active,pending, pied stretch 130/130 px, repli 201→0→201 (aria + label
+  basculés), replay streaming → titre + description + étape active en shimmer, Approve → 4 of 4
+  + « Approved », Revise → retour à 2 of 4, `docW` 391 ≤ 397 (aucun débordement). Dev arrêté.
+
+## QShimmer — Shimmer des AI components (panelui) — 2027-01-02
+
+Demande : « implemente ca https://panelui.dev/docs/ai-components/shimmer ». `tag: decisions` —
+`namespace: dnax.ui` — `filename: packages/ui/components/QShimmer.vue` + `lib/shimmer.ts`.
+
+- **Source** : panelui.dev/docs/ai-components/shimmer + `packages/panelui/src/components/shimmer/index.tsx`
+  (246 l., repo `panel-ui/PanelUI`) — RN : masked-view + gradient LinearGradient balayé.
+- **Web, deux modes** :
+  - `as="text"` (défaut) : dégradé base → accent → base découpé aux glyphes (`background-clip: text`,
+    `-webkit-text-fill-color: transparent`) et balayé par `animation: q-shimmer-text` (background-position
+    100% → 0). **Image de fond = (2 + spread) × la largeur du contenu** (`--q-shimmer-size`),
+    demi-bande `50·spread/(2+spread)` % (`--q-shimmer-half`) : au repos et en fin de course la bande est
+    entièrement hors cadre → le texte montre toujours la couleur de base (pas de morceau de bande).
+  - `as="view"` : `::after` (bande `100% * spread`, masque horizontal dégradé) qui passe au-dessus du
+    sous-arbre avec **`backdrop-filter: brightness(var(--q-shimmer-boost))`** → l'éclat ne touche que
+    les pixels opaques dessous (≈ masked-view). `--q-shimmer-boost` : 0.55 en clair, **1.75 sous `.dark`**.
+- **Props** (miroir panelui) : `as`, `duration` (2000 ms), `spread` (2, borné 0.25–10), `baseColor`,
+  `shimmerColor`, `mode` (loop | ping-pong), `once`, `reverse`, `enabled`, `class` (+ `$attrs`).
+  Variables CSS : `--q-shimmer-base`, `--q-shimmer-hi`, `--q-shimmer-duration`, `--q-shimmer-spread`,
+  `--q-shimmer-boost`. `class` stylise la racine (pas de `text-class-name` séparé : en mode text la
+  racine EST le texte).
+- **État** en classes : `q-shimmer--text|view`, `--animate`, `--once` (iteration 1), `--reverse`,
+  `--ping-pong` ; animation coupée sous prefers-reduced-motion (et `enabled: false` → pas de
+  `--animate`, le texte rend la couleur de base).
+- **Logique pure** `lib/shimmer.ts` (15 tests `lib/shimmer.test.ts` dont contrats CSS) : `shimmerBandGeometry`,
+  `shimmerRun`, `normalizeShimmerDuration`, `normalizeShimmerSpread`, constantes. Exportée par le barrel.
+- **Nommage** : keyframes `q-shimmer-text` / `q-shimmer-view` (le `@keyframes q-shimmer` de QPlan reste
+  intact — pas de collision) ; classes `.q-shimmer*` en fin de `main.css`.
+- **Docs/démo** : `docui/content/docs/5.components-ai/shimmer.md` (5 démos : thinking, view, tuning,
+  colors, off) + `DnaxDemoShimmer.vue`. LandingStats → **185** composants. Barrel → 185 exports.
+- **Vérifs** : `bun test packages/ui/lib` → **1163 pass / 0 fail** (15 shimmer) ; SFC compile ;
+  `/docs/components-ai/shimmer` 200 (dans la sidebar AI et llms.txt) ; **alma iab** : computed du mode
+  texte (color transparent, background-clip text, bg-size 400%, animation q-shimmer-text 2s), variantes
+  (ping-pong → alternate, reverse → reverse, once → iteration 1, spread 4 → 600%), mode view (::after
+  602px, backdrop-filter brightness(1.75), masque linéaire, animation), bouton « Finish the stream » →
+  animation none + texte lisible, `docW` 391 ≤ 397 en 390/844. Captures /tmp/shimmer-*.png. Dev arrêté.
+- ⚠️ Le test QPlan « reduced-motion » prenait le **dernier** bloc `@media (prefers-reduced-motion)` de
+  la feuille : cassé dès qu'un composant ajoute le sien plus bas → corrigé (chercher le bloc qui
+  contient `.q-plan__shimmer` avant celui de QShimmer).
+- ⚠️ Démo : `q-skeleton` ne suit pas le thème (variante `dark` explicite) → démo view teintée avec
+  `color-mix(var(--foreground) 14%, transparent)` ; « Neutral on dark » avec `#3f3f46` était illisible
+  sur `#18181b` → passé à `#a1a1aa` / `#ffffff` (démo + doc).
+
+## QTask — Task des AI components (panelui) : une étape d'agent et son détail — 2027-01-02
+
+Demande : « implemente ca AI (https://panelui.dev/docs/ai-components/task) pour affichage des task
+terminé en cours etc ». `tag: decisions` — `namespace: dnax.ui` — `filename: packages/ui/components/QTask.vue`.
+
+- **Source** : panelui.dev/docs/ai-components/task + `packages/panelui/src/components/task/index.tsx`
+  (329 l., repo `panel-ui/PanelUI`).
+- **Famille (5)** : `QTask` (racine : contexte status + open/setOpen ; `data-status` ; défauts
+  status `complete`, `default-open` true — les étapes SONT le compte rendu, on ne replie pas) ·
+  `QTaskTrigger` (bouton : glyphe du statut, titre tronqué, chevron qui pivote 180°, aria-expanded ;
+  `icon` (nom Iconify) remplace le glyphe, slot #icon aussi, slot défaut remplace la ligne) ·
+  `QTaskContent` (repli hauteur mesurée, contenu monté, `height: auto` à la fin — même mécanique que
+  QPlanContent) · `QTaskItem` (ligne flex wrap) · `QTaskFile` (chip bordé monospace, `icon` ou
+  slot #icon avant le nom). Classes `.q-task*` en fin de `main.css`.
+- **Statuts** : `pending` (cercle creux, titre estompé), `running` (loupe, titre passé par QShimmer
+  → dégradé découpé aux glyphes), `complete` (cercle coché, `--positive`), `error` (triangle d'alerte,
+  `--negative`, titre teinté). Correspondance SDK IA dans `lib/task.ts` :
+  `input-streaming→pending`, `input-available→running`, `output-available→complete`,
+  `output-error→error` (`taskStatusFromPartState`, `taskToolName("tool-x")→"x"`).
+- **Logique pure** `lib/task.ts` (16 tests `lib/task.test.ts` dont contrats CSS) : `TASK_STATUSES`,
+  `TASK_STATUS_DEFAULT`, `TASK_STATUS_ICONS`, `TASK_PART_STATE_STATUS`, `normalizeTaskStatus`,
+  `taskStatusIcon`, `taskStatusFromPartState`, `taskToolName`. Exportée par le barrel.
+- **Démos** : `DnaxDemoTask.vue` (`detail | statuses | file-icon | live` — la démo live joue
+  pending → running → complete avec Replay). Doc : `5.components-ai/task.md` (4 sections + table des
+  statuts + exemple partie d'outil + 5 blocs API). LandingStats → **190** composants ; barrel 190 exports.
+- **Vérifs** : `bun test packages/ui/lib` → **1179 pass / 0 fail** ; SFC compile (5 + démo) ; SSR
+  `/docs/components-ai/task` 200 ; **alma iab** : 7 tâches rendues, couleurs calculées (complete
+  rgb(33,186,69), error rgb(193,0,21), pending estompé), running → `QShimmer` (background-clip text,
+  400%, q-shimmer-text), filet 1px + padding 16 + margin 8 + gap 6, chip 1px mono 12px, repli
+  50 → 0 → 50 avec `aria-expanded` + chevron `matrix(-1,0,0,-1,0,0)`, démo live pending→running→complete,
+  thème clair OK, `docW` 391 ≤ 397. Dev arrêté.
+- **Fix tests** : `reducedMotionBlocks()` ajouté dans `shimmer.test.ts`, `plan.test.ts`, `task.test.ts`
+  — chercher le bloc `@media (prefers-reduced-motion)` qui contient le sélecteur visé, plus jamais
+  `lastIndexOf` (le bloc QTask placé après QShimmer cassait le test shimmer).
+
+## QThinking — ThinkingOrb des AI components (panelui) : orbite en pointillés, six états — 2027-01-02
+
+Demande : « implemente ca (https://panelui.dev/docs/ai-components/thinking-orb) q-thinking state
+="working" searching etc ». `tag: decisions` — `namespace: dnax.ui` — `filename:
+packages/ui/components/QThinking.vue` + `lib/thinking.ts`.
+
+- **Source** : panelui.dev/docs/ai-components/thinking-orb + `packages/panelui/src/components/
+  thinking-orb/index.tsx` (792 l., repo `panel-ui/PanelUI`). Géométrie 3D portée **telle quelle** :
+  points sur une sphère, rotation + basculement, projection orthographique ; 6 états, 2 échelles,
+  8 niveaux d'encre.
+- **API** : `<q-thinking state="working|searching|solving|listening|composing|shaping" size=64
+  speed=1 paused color accessibility-label class />`. Défaut `working`, taille 64. `state` inconnu
+  → working ; `speed` doit être un nombre fini > 0 ; `size` valide sinon 64. `color` → encre
+  (défaut `var(--foreground)`), `accessibility-label` remplace le libellé d'état.
+- **Rendu** : un `<span role="img">` de `size × size` avec un SVG `viewBox 0 0 size size` et
+  **8 `<path>`** — un par niveau d'encre (fill-opacity (i+0.5)/8), du plus pâle au plus fort = du
+  plus loin au plus près (l'ordre EST l'ordre de profondeur, aucun tri). Chaque point = deux
+  demi-arcs (`M…a…a…`), jamais un `<Circle>` (un niveau = un nœud). Un point sous `MIN_INK` (0.03)
+  n'est pas dessiné ; rayon plancher 0.3 ; rayons sous-linéaires `(size/300)^0.6`.
+- **Six états** (`lib/thinking.ts`) : working (orbites inclinées + 3 particules + tracés pâles) ·
+  searching (méridien de balayage, ondulation de TAILLE) · solving (quarts de tour en palindrome,
+  cycle 2×10×0.42+1.2) · listening (2 ondes, anneaux de latitude) · composing (écharpe sur grand
+  cercle + coque Fibonacci 70) · shaping (contour cercle→triangle→carré, morphing par fondu + 96
+  échantillons réespacés). Réglages `THINKING_PROFILES[state][sm|md]` : sm ≤ 32 px (moins de points,
+  plus gros, plus rapides) — deux dessins distincts, pas une échelle.
+- **Animation** : `requestAnimationFrame` dans le composant, horloge cumulée (delta plafonné 48 ms)
+  × `profile.speed` × `speed` → changer `speed` ne fait pas sauter l'orbite ; `paused` /
+  `prefers-reduced-motion` → `thinkingStillFrame` (temps 2.4) — un orbite figé n'est pas vide.
+  L'image initiale (SSR) est cette image fixe.
+- **Logique pure** `lib/thinking.ts` : `THINKING_STATES`, `THINKING_LABELS` (en/fr), `THINKING_PROFILES`,
+  `normalizeThinking*`, `thinkingProfile`, `thinkingFrame`, `thinkingStillFrame`,
+  `thinkingBucketOpacity`, `hashD`, `angleDelta`, `thinkingRadiusScale`, constantes. 19 tests
+  (`lib/thinking.test.ts`), exportée par le barrel.
+- **CSS** : bloc `.q-thinking` / `.q-thinking__svg` seulement (inline-flex, line-height 0) —
+  aucune animation CSS, tout est dans la géométrie.
+- **Docs/démo** : `5.components-ai/thinking.md` (4 démos : states, inline, sizes, controls ;
+  table des états + notes) + `DnaxDemoThinking.vue`. LandingStats → **191** ; barrel 191 exports.
+- **Vérifs** : `bun test packages/ui/lib` → **1198 pass / 0 fail** (+19) ; SFC compile ; coût mesuré
+  ~0.01–0.20 ms/image (6 états × 3 tailles) ; rendu géométrique contrôlé hors navigateur
+  (`thinkingStillFrame` → SVG → `rsvg-convert` : six silhouettes distinctes, lisible à 20 px) ;
+  SSR `/docs/components-ai/thinking` 200 ; **alma iab** : 15 orbes, 8 chemins, opacités
+  0.0625→0.9375, `d` change en 0,6 s, Paused fige puis reprend, thème clair (fill oklch foncé),
+  `docW` 391 ≤ 397. Dev arrêté.
+
+## QTextAnimation + directive v-text-animation — TextAnimation (panelui) — 2027-01-02
+
+Demande : « ca aussi q-text-animation https://panelui.dev/docs/components/text-animation avec
+directive aussi pour ca ». `tag: decisions` — `namespace: dnax.ui` — `filename:
+packages/ui/components/QTextAnimation.vue` (+ 5 parties) + `lib/textAnimation.ts` +
+`lib/textAnimationDirective.ts`.
+
+- **Source** : panelui.dev/docs/components/text-animation + `packages/panelui/src/components/
+  text-animation/index.tsx` (1 095 l., repo `panel-ui/PanelUI`). Cinq façons dont un texte ou un
+  nombre arrive : `typing` (frappe + curseur, tableau = cycle tapé/tenu/effacé), `rotating`
+  (phrases qui se remplacent, haut/bas), `counting` (compte jusqu'à la valeur, Intl), `sliding`
+  (odomètre : colonnes de dix, `--q-ta-shift` en % de la hauteur), `scrolling` (échelle qui défile :
+  `around` valeurs autour, bande `highlight`, fondus `fadeColor`).
+- **Racine** `QTextAnimation` : `duration` / `delay` / `loop` / `enabled` → défauts pour toutes les
+  parties (contexte `qTextAnimationKey`) ; booléens **`undefined` par défaut** (piège Vue : sinon
+  castés en false). Une partie surcharge la racine (`??` chaîne : part > racine > défaut).
+- **5 composants** : `QTextAnimationTyping` (`text`, `duration` 55 ms/frappe, `hold` 1400, `loop`,
+  `caret`, `caretClass`, `enabled`, emit `done`), `QTextAnimationRotating` (`text`, `duration`
+  2200, `delay`, `enabled`), `QTextAnimationCounting` (`value`, `from` 0, `duration` 1200,
+  `decimals`, `formatOptions`, `enabled`), `QTextAnimationSliding` (`value`, `decimals`,
+  `padStart`, `thousandSeparator`, `decimalSeparator`, `textClass`, `delay`, `duration` 900,
+  `enabled`), `QTextAnimationScrolling` (`value`, `step` 1, `around` 2, `duration` 1400, `delay`,
+  `formatOptions`, `textClass`, `highlight`, `highlightClass`, `fadeColor` `--background`,
+  `enabled`).
+- **A11y** : counting/sliding/scrolling portent `aria-label` = valeur FINALE (un seul nombre, pas
+  des colonnes) ; phrases rotating inactives `aria-hidden` ; curseur `aria-hidden`.
+- **Directive `v-text-animation`** (`lib/textAnimationDirective.ts`, enregistrée par le module sous
+  `text-animation`, exportée par `runtime.ts` et le barrel) : sans valeur → tape le texte de
+  l'élément ; argument `:rotating` / `:counting` / `:sliding` / `:scrolling` ; valeur chaîne /
+  tableau / nombre / objet `{ kind, text, value, …options }` ; `false` éteint (texte d'origine
+  remis). Monte la partie via `h()` + `render()` dans l'élément ; SSR = no-op (le HTML porte le
+  texte d'origine).
+- **CSS** : bloc `.q-ta*` en fin de `main.css` (rangée `.q-ta`, grille 1 cellule pour rotating,
+  `tabular-nums`, colonne odomètre en % + `--q-ta-shift`, bande, fondus `--q-ta-fade`,
+  reduced-motion). Durée `--q-ta-duration`.
+- **Logique pure** `lib/textAnimation.ts` (32 tests `lib/textAnimation.test.ts`) :
+  `TA_DEFAULTS`, `TEXT_ANIMATION_KINDS`, `normalizeTextAnimationKind`, `textAnimationPhrases`,
+  `textAnimationStill`, `easeOutCubic`, `countValue`, `formatCount`, `slidingParts`,
+  `scrollingScale`, `resolveTextAnimationDirective`. Barrel régénéré (197 exports).
+- **Docs/démo** : `4.components/text-animation.md` (8 démos) + `9.directives/text-animation.md` +
+  `DnaxDemoTextAnimation.vue` (`typed|cycle|rotating|counting|odometer|price|scrolling|shared|directive`).
+  LandingStats → **197**.
+- **Vérifs** : `bun test packages/ui/lib` → **1230 pass / 0 fail** (+32) ; SFC compile ; SSR 200 sur
+  les deux pages (les deux ont d'abord renvoyé 500 « requestAnimationFrame is not defined » : les
+  watchers immédiats lançaient rAF/timers au serveur → **départ des animations gardé au montage**
+  (`ready` + onMounted) et état SSR = état fini) ; **alma iab** : 11 parties montées, typing tape
+  (Bonjour → Bonjour le monde), counting 2048 / 99,4 % (aria final), sliding 1,024 → +137 → 1,161
+  avec décalages des colonnes, scrolling 5 rangs autour de 120 (bande 40 %/20 %, fondus 40 %),
+  racine partagée 48of60, directive montée dans les `<p>` (typing observable, counting 2048,
+  rotating), thème clair OK, mobile 443 ≤ 449. Dev arrêté.
+- **⚠️ Démo** : `style: 'percent'` de l'Intl multiplie par 100 → `countB = ref(0.994)` (pas 99.4 :
+  ça affichait 9 940 %).
+
+## QSectionProgress + useScrollSections — SectionProgress (panelui) — 2027-01-02
+
+Demande : « avec https://panelui.dev/docs/components/section-progress ». `tag: decisions` —
+`namespace: dnax.ui` — `filename: packages/ui/components/QSectionProgress.vue` (+ Item,
+`lib/sectionProgress.ts`, `lib/scrollSections.ts`).
+
+- **Source** : panelui.dev/docs/components/section-progress + `packages/panelui/src/components/
+  section-progress/index.tsx` (815 l.) + le hook `packages/panelui/src/hooks/use-scroll-sections.ts`
+  (256 l., repo `panel-ui/PanelUI`).
+- **Composants (2)** : `QSectionProgress` (pastille flottante : anneau 22 px / trait 2,5 rempli par
+  `stroke-dasharray` sur la circonférence, libellé de la section lue ; pressée → carte unique bordée
+  qui s'ouvre en liste `role=menu` ; `placement` 6 coins/bords, `offset` 16, `reveal-at` 64 (jamais
+  re-cachée), `progress` 0..1 manuel, `scroll` (position de useScrollSections), `haptics`,
+  `label`, `container` (web), `default-value`, `default-open`) + `QSectionProgressItem` (`value`,
+  `color`, slot = titre affiché dans la liste ET dans la pastille repliée).
+- **Couleurs** : `primary` → `--primary`, `success` → `--positive`, `warning` → `--warning`,
+  `danger` → `--negative`, `info` → `--info`, `foreground` (défaut) → `--foreground`. Teinte sur
+  l'anneau, le libellé, un voile `opacity .09` ; fondu CSS 240 ms entre sections.
+- **Logique pure** `lib/sectionProgress.ts` (27 tests) : `progressFraction(offset, viewport, content)`
+  (0 si content ≤ viewport), `progressPercent` (pas de 5), `ringDash`, `isAtScrollEnd` (la dernière
+  section même si son haut n'atteint jamais la ligne), `pickScrollSection(ids, tops, line)`,
+  `sectionProgressAriaLabel` (« Sections. Installation. 45% read. » / « 45 % lu. »),
+  `SECTION_PROGRESS_TINTS`, placements. Barrel + runtime.
+- **Composable** `useScrollSections({ ids, target, offset=120, endThreshold=24, scrollPadding,
+  behavior })` → `{ active, scroll {offset, viewport, content}, progress, scrollTo, refresh }` ;
+  `scrollTo` pose un garde `jumpingTo` (900 ms + `scrollend`) pour ne pas clignoter pendant le saut ;
+  `target` : "window" | élément | sélecteur | getter/ref.
+- **Web** : le `container` n'est pas un ancêtre DOM (la pastille peut être un frère) → la racine
+  reste `position: fixed`, son rect est recopié sur celui du conteneur (getBoundingClientRect +
+  écouteurs scroll/resize en capture + ResizeObserver), `--contained` → `overflow: hidden`. Sans
+  `scroll` ni `progress`, la pastille suit le défilement de la page elle-même. Échap + clic
+  extérieur + bouton retour (`useOverlayBack`) referment. Safe-area : paddings 0 → constant() → env().
+- **Docs/démo** : `5.components-ai/section-progress.md` (4 démos) + `DnaxDemoSectionProgress.vue`
+  (`basic|colors|top|progress`, boîtes défilantes ancrées). LandingStats → **199** ; barrel 199.
+- **Vérifs** : `bun test packages/ui/lib` → **1257 pass / 0 fail** ; SFC compiles ; SSR 200 ;
+  **alma iab** : 4 pastilles, anneau dash 0→100 %, pastille masquée avant reveal puis visible,
+  libellés qui suivent le défilement (Introduction → Installation → Setup → « At the end »),
+  liste ouverte avec item actif `aria-current` + surlignage, clic « Usage » → panneau fermé +
+  saut à la boîte, couleurs de section (`--negative` rouge pour « At the end »), placement
+  top-center au-dessus de la boîte, démo progress 35 % (dash 21/61), mobile 443 ≤ 449.
+- **⚠️ Pièges rencontrés** : (1) importer `useScrollSections` depuis `@dnax/ui` dans une démo
+  docui est bloqué par Nuxt (« Importing directly from module entry-points is not allowed ») —
+  le passer par `@dnax/ui/runtime` ; (2) le `provide` du contexte items manquait (aucun item actif) ;
+  (3) au `onMounted` de l'enfant la ref `container` du parent n'est pas encore posée — écouteurs
+  globaux toujours posés + observation du conteneur via `watch(containerEl, …)`.

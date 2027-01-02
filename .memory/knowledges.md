@@ -2242,3 +2242,114 @@ flottants et rate 180 — préférer un index entier (`-180 + i * 5`).
   de la tâche en cours, jamais le statut métier.
 - **Plural français** : `traceCountLabel` accorde « terminé » → « terminés » au pluriel (le modèle
   porte le singulier) ; `{n}` est le seul paramètre.
+
+## QPlan — composition « registre d'enfants » : Steps ↔ Step → Plan.counts → Progress — 2027-01-02
+
+`tag: knowledges` — `namespace: dnax.ui` — `filename: packages/ui/components/QPlanSteps.vue`
+
+- **Compter ses enfants sans les déclarer** : `QPlanSteps` fournit un `provide` (`qPlanStepsKey`
+  = { register, unregister, isLast, total }) ; chaque `QPlanStep` s'enregistre **dans le setup**
+  (pas dans onMounted) avec `useId()` + une ref de statut, et se retire dans onBeforeUnmount.
+  `isLast` = dernier du tableau → le dernier connecteur disparaît, y compris pour des étapes
+  produites par un `v-for` dans un composant intermédiaire (un prop `last` ne lui parviendrait pas).
+- **Remontée** : `QPlanSteps` calcule `countPlanSteps(...)` en computed et `watch → plan.reportCounts`
+  (garde d'égalité pour éviter une boucle). `QPlanProgress` lit `plan.counts` et n'affiche rien
+  si `total` vaut 0. `value`/`total` en props surchargent le comptage.
+- **Tri d'enfants par rôle dans un header** : comparer `vnode.type` avec les composants importés
+  (`node.type === QPlanIcon`) puis réafficher chaque groupe via `internal/RenderNodes.vue`
+  (fonction appelée par le template, pas un computed — les slots ne sont pas réactifs).
+- **Animation de repli** : fermé `height: 0px` ; à l'ouverture, `watch(isOpen, …, { flush: "pre" })`
+  lit `inner.scrollHeight` (contenu monté même fermé) puis pose `height: ${px}px` ; au
+  `transitionend` → plus de style inline = `height: auto`, le contenu grandit librement ensuite.
+  ⚠️ Ne PAS garder `measured`/hauteur figée en permanence : un contenu dont les enfants arrivent
+  après coup (streaming) resterait bloqué à l'ancienne hauteur (vu : contentH 16 px pour 4 étapes).
+
+## QShimmer — shimmer « à travers » le contenu : géométrie de bande + backdrop-filter — 2027-01-02
+
+`tag: knowledges` — `namespace: dnax.ui` — `filename: packages/ui/lib/shimmer.ts`
+
+- **Pourquoi `(2 + spread) × W`** : la bande mesure `spread·W`. Pour qu'au repos (comme en fin de
+  balayage) elle soit entièrement hors cadre, l'image de fond doit faire `W + 2×bande` = `(2+spread)·W`.
+  Avec `background-position: 100%` (départ) le bord droit de la bande est au bord gauche du contenu ;
+  à `0%` (arrivée) son bord gauche est au bord droit. Arrêts du dégradé : `50% ± half` avec
+  `half = 50·spread/(2+spread)` % de CETTE image. Un modèle alternatif (bande `background-size:
+  (2+s)×100%` en pixels) donne le même calcul — les tests vérifient que la bande sort du cadre aux deux
+  bouts pour spread 0.5→5.
+- **Mode view sans masked-view sur le web** : `::after` positionné au-dessus avec `backdrop-filter:
+  brightness(k)` + masque horizontal `linear-gradient(transparent, #000, transparent)` (bords doux).
+  `isolation: isolate` sur la racine pour que le backdrop-filter ne lise pas au-delà du composant.
+  `--q-shimmer-boost` : clair 0.55 (on fonce vers le texte), sombre 1.75 (on éclaircit). Le parcours va
+  de `translateX(-100%)` (bande hors cadre à gauche) à `translateX(100%/spread)` (bande hors cadre à droite).
+- **`as` → balise** : `as="text"` rend un `span`, `as="view"` un `div` (sinon `<component :is>` prend la
+  prop `as` comme nom de balise — ici on mappe sur "span"/"div").
+- **keyframes nommées par famille** : `q-shimmer-text` / `q-shimmer-view`, pour ne pas hériter des
+  collisions avec `q-shimmer` (QPlan) et `q-trace-shimmer` (QTraceQueue).
+
+## QTask — une ligne « étape d'agent » : glyphe par statut + titre qui scintille via QShimmer — 2027-01-02
+
+`tag: knowledges` — `namespace: dnax.ui` — `filename: packages/ui/components/QTaskTrigger.vue`
+
+- **Réutilisation de QShimmer pour le titre en cours** : `QTaskTrigger` rend `<q-shimmer class="q-task__title
+  q-task__title--running">` quand `status === "running"` et qu'un titre existe, sinon un `<span
+  class="q-task__title">` ; le CSS `.q-task__title--running { color: transparent }` laisse le dégradé
+  découpé aux glyphes faire la couleur. Le `flex: 1 1 0; min-width: 0; text-overflow` du titre sert
+  aussi au QShimmer (il est `display: inline-block` par défaut → forcé à `block` par sa propre règle,
+  flex/grow OK).
+- **Contrat `data-status` sur la racine** : le CSS lit `.q-task[data-status="error"] .q-task__glyph`
+  (couleur d'alerte) et `.q-task[data-status="pending"] .q-task__title` (estompé). Le composant pose
+  `safeStatus = normalizeTaskStatus(props.status)`.
+- **Statut par défaut `complete`** (miroir panelui) et `default-open` true : contrairement à une trace
+  de raisonnement, les étapes sont le compte rendu — elles restent dépliées.
+- **Chip `QTaskFile`** dans un `QTaskItem` flex wrap avec `gap: 4px` : le texte et les chips s'enchaînent
+  sur la même ligne, un chip long passe à la ligne (break-all sur le label).
+- **⚠️ Un QTaskItem texte + slot** : `<q-task-item>Opened <q-task-file>…</q-task-file></q-task-item>`
+  fonctionne car le slot est rendu dans un `<div class="q-task__item">` flex (pas de règle `p`), mais
+  côté SSR le texte du slot reste un nœud texte simple — pas de `inline` wrappé à faire.
+
+## QThinking — orbite 3D en pointillés : 8 chemins par image, pas un nœud par point — 2027-01-02
+
+`tag: knowledges` — `namespace: dnax.ui` — `filename: packages/ui/lib/thinking.ts`
+
+- **Pourquoi 8 `<path>`** : la géométrie est 3D (points sur sphère, rotation yaw/tilt, projection
+  orthographique `ox + x1*scale`, `oy - y1*scale`) mais un nœud SVG par point = ~200 mises à jour
+  par image. On quantifie l'encre en 8 niveaux (`Math.floor(ink * 8)`, borne 0..7) et chaque niveau
+  est **un seul chemin** : deux demi-arcs de cercle `M x-r y a r r 0 1 0 2r 0 a r r 0 1 0 -2r 0`.
+  L'ordre des niveaux (opacité (i+0.5)/8) donne l'ordre de profondeur gratuitement — l'encre vient
+  de la profondeur, peindre pâle → fort peint loin → près.
+- **Coordonnées** : une seule décimale (`q()` = round×10/10) — les chemins sont reconstruits à
+  chaque image, chaque chiffre coûte. `hashD(a,b)` = hash déterministe (sin), `angleDelta` =
+  plus courte distance angulaire. `radiusScale = (size/300)^0.6` (sous-linéaire).
+- **Horloge** : `clock += min(dt, 48 ms)/1000 * profile.speed * speed` — cumulée (pas déduite du
+  total) pour que `speed` puisse changer sans saut ; image perdue plafonnée à 48 ms. L'état est
+  une ref `shallowRef<string[]>` (8 chaînes) mise à jour dans le rAF ; le SSR rend l'image fixe
+  (temps 2.4) : un orbite figé n'est jamais vide.
+- **Deux réglages** : `sm` ≤ 32 px n'est pas `md` réduit (moins de points, plus gros, plus
+  rapides) — les profils sont deux objets distincts par état.
+- **Contrôle visuel sans navigateur** : générer `thinkingStillFrame(state, size)` → SVG
+  (`<path d fill="#1d1d1d" fill-opacity>` par niveau) → `rsvg-convert -w 900` → PNG à lire.
+  Rapide et fidèle pour vérifier une géométrie procédurale.
+
+## QTextAnimation — animations de texte à état, gardées côté client — 2027-01-02
+
+`tag: knowledges` — `namespace: dnax.ui` — `filename: packages/ui/components/QTextAnimationSliding.vue`
+
+- **Rendu serveur** : toute animation à `requestAnimationFrame`/`setInterval`/`setTimeout` dans un
+  watcher `{ immediate: true }` CRASH le SSR (`requestAnimationFrame is not defined`). Motif : une
+  ref `ready` posée à `onMounted`, le watcher relance l'animation seulement si `ready`, et l'état
+  initial (SSR) est l'ÉTAT FINI (valeur finale, première phrase, derniers chiffres) — rien de
+  programmé au serveur, et l'hydratation ne diffère pas.
+- **Odomètre (sliding)** : une colonne = 10 chiffres empilés (`--q-ta-shift` = -chiffre × 10 % de
+  la hauteur de la colonne, transition CSS `transform`), un `0` invisible dans le flux donne à la
+  fenêtre la hauteur d'un chiffre (`visibility: hidden`, jamais `display: none`). `tabular-nums`
+  partout. Une colonne nouvelle (nombre plus long) part de 0 ; les autres gardent leur chiffre.
+- **Échelle (scrolling)** : `rows = 2×around + 1` rangs invisibles dans le flux pour la hauteur de
+  la fenêtre ; la cible se pose au centre → `target = index(valeur) - around` ; bande de
+  surbrillance `top: around/rows`, `height: 1/rows` ; fondus peints en `linear-gradient(to bottom /
+  to top, var(--q-ta-fade), transparent)` — `fadeColor` doit être la couleur DU FOND (pas de mask).
+- **Rotating** : toutes les phrases dans UNE cellule de grille (`display: inline-grid` + `grid-area:
+  1 / 1`) → la boîte prend la taille de la plus longue sans mesure ; la classe `--leaving` joue la
+  sortie (animation CSS) tandis que la nouvelle joue l'entrée.
+- **Directive** : `h(Component, props)` + `render(vnode, el)` — au premier montage on vide `el`
+  (texte SSR) puis on monte ; `render(null, el)` + texte d'origine si `false` ; état dans une
+  `WeakMap` (texte original par élément).
+- **Piège démo Intl** : `{ style: 'percent' }` attend 0.994 pour 99,4 % — 99.4 affiche 9 940 %.

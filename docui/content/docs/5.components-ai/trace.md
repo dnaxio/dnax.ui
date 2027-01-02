@@ -18,8 +18,8 @@ list), **`<q-trace-line>`** (one row), **`<q-trace-icon>`**, **`<q-trace-title>`
 **`<q-trace-collapsible-trigger>`**, **`<q-trace-collapsible-content>`**.
 
 Use `q-trace` for the steps an agent takes — calling a tool, running a command, editing a
-file. Use [`q-bubble`](/docs/components/bubble) for its reply, and
-[`q-trace-queue`](/docs/components/queue) for the agent's todo list.
+file. Use [`q-bubble`](/docs/components-ai/bubble) for its reply, and
+[`q-trace-queue`](/docs/components-ai/queue) for the agent's todo list.
 
 ## Lines
 

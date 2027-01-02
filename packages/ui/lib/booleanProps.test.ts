@@ -101,6 +101,11 @@ describe("cast booléen de Vue : les props booléennes lues « non renseigné »
     const actions = sources.get("QBtnActions.vue") ?? ""
     expect(actions).toContain("flip: true")
 
+    // QBtnDropdown relaie `flip` à QBtnActions : sans défaut explicite, Vue caste
+    // le booléen absent en `false` et la bascule haut/bas ne s'active jamais.
+    const dropdown = sources.get("QBtnDropdown.vue") ?? ""
+    expect(dropdown).toContain("flip: true")
+
     const chart = sources.get("QChart.vue") ?? ""
     expect(chart).toContain("empty: undefined")
 
